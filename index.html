@@ -1149,7 +1149,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.5.0';
+const APP_VERSION = '3.5.1';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -2943,14 +2943,12 @@ function renderCart() {
   const empty = document.getElementById('cartEmpty');
   if (!cart.length) {
     list.innerHTML = '';
-    list.appendChild(empty);
-    empty.style.display = 'block';
+    if (empty) { list.appendChild(empty); empty.style.display = 'block'; }
     document.getElementById('cartTotalBar').style.display = 'none';
     document.getElementById('cartCheckoutBtn').disabled = true;
     document.getElementById('cartCheckoutBtn').style.opacity = '0.5';
     return;
   }
-  empty.style.display = 'none';
   list.innerHTML = cart.map(c => `
     <div class="cart-item-row">
       <div style="flex:1;min-width:0">
@@ -2969,6 +2967,8 @@ function renderCart() {
       </div>
       <button class="icon-btn del" onclick="removeFromCart('${c.itemId}')" style="flex-shrink:0">✕</button>
     </div>`).join('');
+  // Keep the "cart is empty" placeholder in the list (hidden) so the next render can find it
+  if (empty) { empty.style.display = 'none'; list.appendChild(empty); }
   document.getElementById('cartTotalBar').style.display = 'block';
   document.getElementById('cartCheckoutBtn').disabled = false;
   document.getElementById('cartCheckoutBtn').style.opacity = '1';
