@@ -486,6 +486,10 @@
   .sum-low-row { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 7px; }
   .sum-low-row .slr-name { font-size: 13px; font-weight: 600; }
   .sum-low-row .slr-qty { font-family: var(--font-mono); font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 4px; background: rgba(255,92,92,0.15); color: var(--red); border: 1px solid rgba(255,92,92,0.3); }
+.price-links { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; }
+.price-cost { font-family:var(--font-mono); font-size:10px; color:var(--muted); flex-basis:100%; }
+.price-link { font-family:var(--font-mono); font-size:11px; color:var(--accent); text-decoration:none; border:1px solid var(--border); background:var(--surface); padding:6px 10px; border-radius:5px; white-space:nowrap; }
+.price-link:active { background:var(--brand); color:#fff; border-color:var(--brand); }
 </style>
 </head>
 <body>
@@ -1140,7 +1144,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '3.4.0';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -3561,6 +3565,26 @@ function stopCntScanner() {
   const b = document.getElementById('cntScanBtn'); if (b) b.textContent='📷';
 }
 
+// ─── PRICE SEARCH (reorder list) ─────────────────────────────────────────────
+function priceQueryName(i) {
+  return String(i.name||'').replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim();
+}
+function priceLinks(i) {
+  const upc = String(i.barcode||'').trim();
+  const crowNo = (String(i.notes||'').match(/Crow\s*#\s*(\d+)/i)||[])[1];
+  const name = priceQueryName(i);
+  return [
+    {label:'gun.deals', url:'https://gun.deals/search/apachesolr_search/' + encodeURIComponent(upc || name.replace(/\//g,' '))},
+    {label:'Crow', url:'https://www.crowwholesale.com/search/?search=' + encodeURIComponent(crowNo || upc || name)},
+    {label:'WikiArms', url:'https://www.wikiarms.com/search/redirect?q=' + encodeURIComponent(name)}
+  ];
+}
+function priceLinksHTML(i) {
+  const cost = Number(i.cost)||0;
+  const links = priceLinks(i).map(l => `<a class="price-link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`).join('');
+  return `<div class="price-links"><span class="price-cost">${cost ? 'Your cost $' + cost.toFixed(2) : 'No cost on file'}</span>${links}</div>`;
+}
+
 // ─── REORDER LIST ─────────────────────────────────────────────────────────────
 function getReorderItems() {
   return DB.items.filter(i => !i.archived && i.qty <= (i.lowStock||2));
@@ -3570,13 +3594,14 @@ function openReorderModal() {
   const el = document.getElementById('reorderList');
   el.innerHTML = items.length ? items.map(i => {
     const suggest = Math.max((i.lowStock||2) * 3 - i.qty, 1);
-    return `<div style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;margin-bottom:6px">
+    return `<div style="padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;margin-bottom:6px"><div style="display:flex;align-items:center;gap:10px">
       <div style="flex:1;min-width:0">
         <div style="font-size:13px;font-weight:600">${esc(i.name)}</div>
         <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">${i.barcode?'UPC: '+i.barcode+' · ':''}On hand: ${i.qty} · Alert at: ${i.lowStock||2}</div>
       </div>
       <div style="font-family:var(--font-mono);font-size:11px;color:var(--accent);white-space:nowrap">order ~${suggest}</div>
-    </div>`;
+    </div>
+    ${priceLinksHTML(i)}</div>`;
   }).join('') : '<div style="text-align:center;padding:30px;color:var(--green);font-family:var(--font-mono);font-size:12px">✓ Everything is above its low-stock level</div>';
   showModal('reorderModal');
 }
