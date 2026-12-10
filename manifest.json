@@ -4,8 +4,8 @@
   "description": "Inventory management for Lakeview Firearms",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#1a1f2e",
-  "theme_color": "#f0b429",
+  "background_color": "#FFFFFF",
+  "theme_color": "#14171B",
   "orientation": "any",
   "icons": [
     {
@@ -21,6 +21,9 @@
       "purpose": "any maskable"
     }
   ],
-  "categories": ["business", "utilities"],
+  "categories": [
+    "business",
+    "utilities"
+  ],
   "lang": "en-US"
 }
