@@ -6,6 +6,16 @@
 <title>Lakeview Firearms — Inventory Manager</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#14171B">
+<script>
+// Theme: saved choice wins; otherwise follow the phone's light/dark setting
+(function(){
+  var saved = null; try { saved = localStorage.getItem('lf_theme'); } catch(e) {}
+  var t = (saved === 'light' || saved === 'dark') ? saved
+        : (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  document.documentElement.setAttribute('data-theme', t);
+  var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t === 'light' ? '#FFFFFF' : '#14171B');
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LF Inventory">
@@ -33,6 +43,25 @@
     --font-display: 'Bebas Neue', sans-serif;
     --font-mono: 'IBM Plex Mono', monospace;
     --font-body: 'IBM Plex Sans', sans-serif;
+  }
+  :root { color-scheme: dark; }
+  html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #F2F4F7;
+    --surface: #FFFFFF;
+    --surface2: #E8EBF0;
+    --border: #CDD3DB;
+    --brand: #1C549E;
+    --brand2: #2463B5;
+    --accent: #1C549E;
+    --accent2: #2463B5;
+    --grey: #6B7078;
+    --warn: #8F5300;
+    --red: #C62828;
+    --green: #17703C;
+    --blue: #1C549E;
+    --text: #16191D;
+    --muted: #5E646D;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: var(--bg); color: var(--text); font-family: var(--font-body); min-height: 100vh; font-size: 14px; }
@@ -494,6 +523,17 @@
 .noreorder-row { display:flex; gap:10px; align-items:flex-start; margin:2px 0 12px; cursor:pointer; font-size:13px; }
 .noreorder-row input { width:20px; height:20px; margin-top:1px; accent-color:var(--brand); flex-shrink:0; }
 .noreorder-row .nr-sub { display:block; font-size:11px; color:var(--muted); margin-top:2px; line-height:1.35; }
+
+  /* PRICE TAGS */
+  .tag-row { display:flex; align-items:center; gap:10px; padding:9px 12px; background:var(--surface2); border:1px solid var(--border); border-radius:6px; margin-bottom:6px; }
+  .tag-row.on { border-color:var(--brand); }
+  .tag-row .tr-name { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tag-row .tr-sub { font-family:var(--font-mono); font-size:10px; color:var(--muted); }
+  .tag-row .tr-sub .np { color:var(--warn); }
+  .tag-preview { box-sizing:content-box; width:2in; height:1in; background:#fff; color:#000; border:1px dashed var(--border); border-radius:4px; margin:0 auto 12px; }
+  .tag-preview .ptag { width:2in; height:1in; box-sizing:border-box; padding:0.06in 0.09in 0.05in; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; background:#fff; color:#000; font-family:Arial, Helvetica, sans-serif; border-radius:4px; }
+  .tag-preview .ptag-name { font-weight:700; line-height:1.12; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; word-break:break-word; }
+  .tag-preview .ptag-price { font-weight:800; font-size:22pt; line-height:1; text-align:right; letter-spacing:-0.5px; }
 </style>
 </head>
 <body>
@@ -672,6 +712,7 @@
     </div>
     <div class="form-group"><label>Notes</label><textarea id="fNotes" rows="2" placeholder="Supplier, location, etc."></textarea></div>
     <div class="modal-footer">
+      <button class="btn" id="fTagBtn" onclick="printTagFromForm()" style="margin-right:auto">🏷 Print tag</button>
       <button class="btn" onclick="closeModal()">Cancel</button>
       <button class="btn primary" onclick="saveItem()">Save Item</button>
     </div>
@@ -1011,6 +1052,26 @@
 
 
 <!-- RECEIVE MODAL -->
+<div class="modal-overlay" id="tagModal">
+  <div class="modal" style="max-width:560px">
+    <button class="close-btn" onclick="hideModal('tagModal')">✕</button>
+    <h2>🏷 PRICE TAGS</h2>
+    <div id="tagNote" style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin:-6px 0 12px">2 x 1 in labels · set copies for each item</div>
+    <div id="tagPreview" class="tag-preview"></div>
+    <div class="form-group" style="margin-bottom:10px"><input id="tagSearch" placeholder="Search items…" oninput="renderTagList()"></div>
+    <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+      <button class="btn" style="padding:6px 10px;font-size:11px" onclick="tagSetAll('stock')">Copies = stock</button>
+      <button class="btn" style="padding:6px 10px;font-size:11px" onclick="tagSetAll(1)">1 each (shown)</button>
+      <button class="btn" style="padding:6px 10px;font-size:11px" onclick="tagSetAll(0)">Clear</button>
+    </div>
+    <div id="tagList" style="max-height:42vh;overflow-y:auto"></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="hideModal('tagModal')">Cancel</button>
+      <button class="btn primary" id="tagPrintBtn" onclick="printSelectedTags()">Print</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="receiveModal">
   <div class="modal" style="max-width:560px">
     <button class="close-btn" onclick="closeReceiveModal()">✕</button>
@@ -1029,10 +1090,11 @@
     <div id="rcvList" style="max-height:260px;overflow-y:auto;margin-bottom:8px">
       <div style="text-align:center;padding:24px;color:var(--muted);font-family:var(--font-mono);font-size:12px" id="rcvEmpty">Nothing received yet</div>
     </div>
-    <div class="modal-footer">
+    <div class="modal-footer" style="flex-wrap:wrap">
       <button class="btn danger" onclick="rcvPending={};renderRcvList()">Clear</button>
       <div style="flex:1"></div>
       <button class="btn" onclick="closeReceiveModal()">Cancel</button>
+      <button class="btn" onclick="commitReceive(true)">🏷 Commit + Tags</button>
       <button class="btn primary" onclick="commitReceive()">✓ Commit All</button>
     </div>
   </div>
@@ -1117,8 +1179,10 @@
     <div class="sheet-divider"></div>
     <div class="sheet-item" onclick="closeMoreSheet();openReceiveModal()"><span class="si-ico">📥</span><div>Receive shipment<div class="si-sub">Scan items into stock</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openCountModal()"><span class="si-ico">🔢</span><div>Inventory count<div class="si-sub">Physical count + discrepancies</div></div></div>
+    <div class="sheet-item" onclick="closeMoreSheet();openTagModal()"><span class="si-ico">🏷</span><div>Print price tags<div class="si-sub">2 x 1 in thermal labels</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openReorderModal()"><span class="si-ico">🔄</span><div>Reorder list<div class="si-sub">Items running low</div></div></div>
     <div class="sheet-divider"></div>
+    <div class="sheet-item" onclick="closeMoreSheet();toggleTheme()"><span class="si-ico" id="sheetThemeIco">🌙</span><div><span id="sheetThemeLabel">Light mode</span><div class="si-sub" id="sheetThemeSub">Following phone setting</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();toggleGroupView()"><span class="si-ico">📂</span><div>Group by category<div class="si-sub" id="sheetGroupSub">Off</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();toggleArchivedView()"><span class="si-ico">🗄</span><div><span id="sheetArchiveLabel">View archived</span><div class="si-sub">Do-not-reorder items</div></div></div>
     <div class="sheet-divider"></div>
@@ -1149,7 +1213,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.5.1';
+const APP_VERSION = '3.7.0';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -1251,7 +1315,37 @@ function switchView(v, btn) {
 }
 
 // ─── MORE SHEET ───────────────────────────────────────────────────────────────
+// ─── THEME (light / dark) ─────────────────────────────────────────────────────
+function savedTheme() { try { const t = localStorage.getItem('lf_theme'); return (t==='light'||t==='dark') ? t : null; } catch { return null; } }
+function phoneTheme() { return (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark'; }
+function currentTheme() { return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t === 'light' ? '#FFFFFF' : '#14171B');
+  updateThemeMenu();
+}
+function updateThemeMenu() {
+  const t = currentTheme(), lbl = document.getElementById('sheetThemeLabel');
+  if (!lbl) return;
+  lbl.textContent = t === 'light' ? 'Dark mode' : 'Light mode';
+  document.getElementById('sheetThemeIco').textContent = t === 'light' ? '🌙' : '☀️';
+  document.getElementById('sheetThemeSub').textContent = savedTheme() ? ('Now ' + t + ' · your choice') : ('Now ' + t + ' · following phone');
+}
+function toggleTheme() {
+  const t = currentTheme() === 'light' ? 'dark' : 'light';
+  try { localStorage.setItem('lf_theme', t); } catch {}
+  applyTheme(t);
+  toast((t === 'light' ? 'Light' : 'Dark') + ' mode on', 'success');
+}
+if (window.matchMedia) {
+  const mq = matchMedia('(prefers-color-scheme: light)');
+  const onPhoneChange = () => { if (!savedTheme()) applyTheme(phoneTheme()); };
+  if (mq.addEventListener) mq.addEventListener('change', onPhoneChange); else if (mq.addListener) mq.addListener(onPhoneChange);
+}
+document.addEventListener('DOMContentLoaded', updateThemeMenu);
+
 function openMoreSheet() {
+  updateThemeMenu();
   document.getElementById('sheetArchiveLabel').textContent = showArchived ? 'Exit archived view' : 'View archived';
   document.getElementById('sheetGroupSub').textContent = groupByCategory ? 'On' : 'Off';
   document.getElementById('moreSheet').classList.add('open');
@@ -1540,6 +1634,7 @@ function openAddModal() {
   ['fName','fBarcode','fCategory','fNotes'].forEach(id=>document.getElementById(id).value='');
   ['fQty','fLow','fCost','fPrice'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('fNoReorder').checked=false;
+  document.getElementById('fTagBtn').style.display='none';
   showModal('itemModal');
   setTimeout(()=>document.getElementById('fName').focus(),100);
 }
@@ -1556,6 +1651,7 @@ function openEditModal(id) {
   document.getElementById('fCost').value=item.cost||'';
   document.getElementById('fPrice').value=item.price||'';
   document.getElementById('fNotes').value=item.notes||'';
+  document.getElementById('fTagBtn').style.display='';
   showModal('itemModal');
 }
 function saveItem() {
@@ -3363,6 +3459,110 @@ function updateUndoBtn() {
 }
 
 
+// ─── PRICE TAGS (2 x 1 in thermal labels) ────────────────────────────────────
+let tagCopies = {}; // itemId -> copies
+const TAG_PRINT_CSS = `
+  @page { size: 2in 1in; margin: 0; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .ptag { width: 2in; height: 1in; padding: 0.06in 0.09in 0.05in; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; break-after: page; page-break-after: always; }
+  .ptag:last-child { break-after: auto; page-break-after: auto; }
+  .ptag-name { font-weight: 700; line-height: 1.12; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; word-break: break-word; }
+  .ptag-price { font-weight: 800; font-size: 22pt; line-height: 1; text-align: right; letter-spacing: -0.5px; }
+`;
+function tagPriceText(p) {
+  const n = Number(p) || 0;
+  if (!n) return '';
+  return '$' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}));
+}
+function tagNameStyle(name) {
+  const n = String(name||'').length;
+  const [pt, lines] = n <= 18 ? [13, 2] : n <= 32 ? [12, 2] : n <= 48 ? [10, 3] : n <= 70 ? [9, 3] : [8, 3];
+  return `font-size:${pt}pt;-webkit-line-clamp:${lines}`;
+}
+function tagHTML(name, price) {
+  return `<div class="ptag"><div class="ptag-name" style="${tagNameStyle(name)}">${esc(name)}</div><div class="ptag-price">${esc(tagPriceText(price))}</div></div>`;
+}
+function printTags(list) { // list: [{name, price, copies}]
+  const html = [];
+  list.forEach(t => { for (let k = 0; k < t.copies; k++) html.push(tagHTML(t.name, t.price)); });
+  if (!html.length) { toast('No tags to print', 'error'); return; }
+  // Print from an isolated frame so only the labels are on the page, one per 2 x 1 in page
+  const old = document.getElementById('tagPrintFrame'); if (old) old.remove();
+  const f = document.createElement('iframe');
+  f.id = 'tagPrintFrame';
+  f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(f);
+  const d = f.contentDocument;
+  d.open();
+  d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Price tags</title><style>' + TAG_PRINT_CSS + '</style></head><body>' + html.join('') + '</body></html>');
+  d.close();
+  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Print failed: ' + e.message, 'error'); } }, 250);
+}
+function printTagFromForm() {
+  const name = document.getElementById('fName').value.trim();
+  const price = parseFloat(document.getElementById('fPrice').value);
+  if (!name) { toast('Item needs a name', 'error'); return; }
+  if (!(price > 0)) { toast('Add a sell price first', 'error'); return; }
+  printTags([{name, price, copies:1}]);
+}
+function openTagModal(preset, note) {
+  tagCopies = {};
+  if (preset) Object.keys(preset).forEach(id => { const it = DB.items.find(i => i.id === id); if (it && Number(it.price) > 0) tagCopies[id] = preset[id]; });
+  document.getElementById('tagNote').textContent = note || '2 x 1 in labels · set copies for each item';
+  document.getElementById('tagSearch').value = '';
+  renderTagList();
+  showModal('tagModal');
+}
+function tagItemsShown() {
+  const q = document.getElementById('tagSearch').value.trim().toLowerCase();
+  const all = DB.items.filter(i => !i.archived);
+  const list = q ? all.filter(i => (i.name + ' ' + (i.barcode||'') + ' ' + (i.category||'')).toLowerCase().includes(q)) : all;
+  return list.sort((a,b) => ((tagCopies[b.id]?1:0) - (tagCopies[a.id]?1:0)) || a.name.localeCompare(b.name));
+}
+function renderTagList() {
+  const items = tagItemsShown();
+  document.getElementById('tagList').innerHTML = items.map(i => {
+    const priced = Number(i.price) > 0, c = tagCopies[i.id] || 0;
+    return `<div class="tag-row${c ? ' on' : ''}">
+      <div style="flex:1;min-width:0">
+        <div class="tr-name">${esc(i.name)}</div>
+        <div class="tr-sub">${priced ? esc(tagPriceText(i.price)) : '<span class="np">no sell price</span>'} · stock ${i.qty}</div>
+      </div>
+      ${priced ? `<div class="cart-qty-ctrl">
+        <button class="cart-qty-btn" onclick="tagAdjust('${i.id}',-1)">−</button>
+        <div class="cart-qty-num">${c}</div>
+        <button class="cart-qty-btn" onclick="tagAdjust('${i.id}',1)">+</button>
+      </div>` : ''}
+    </div>`;
+  }).join('') || '<div style="text-align:center;padding:20px;color:var(--muted);font-family:var(--font-mono);font-size:12px">No items found</div>';
+  updateTagFooter();
+}
+function tagAdjust(id, d) {
+  const c = Math.max(0, (tagCopies[id] || 0) + d);
+  if (c) tagCopies[id] = c; else delete tagCopies[id];
+  renderTagList();
+}
+function tagSetAll(mode) {
+  if (mode === 0) { tagCopies = {}; renderTagList(); return; }
+  tagItemsShown().forEach(i => { if (Number(i.price) > 0) { const c = mode === 'stock' ? i.qty : 1; if (c > 0) tagCopies[i.id] = c; else delete tagCopies[i.id]; } });
+  renderTagList();
+}
+function updateTagFooter() {
+  const ids = Object.keys(tagCopies);
+  const total = ids.reduce((s, id) => s + tagCopies[id], 0);
+  const btn = document.getElementById('tagPrintBtn');
+  btn.textContent = total ? `Print ${total} tag${total !== 1 ? 's' : ''}` : 'Print';
+  btn.disabled = !total; btn.style.opacity = total ? '1' : '0.5';
+  const first = DB.items.find(i => i.id === ids[0]) || tagItemsShown().find(i => Number(i.price) > 0);
+  document.getElementById('tagPreview').innerHTML = first ? tagHTML(first.name, first.price) : '';
+}
+function printSelectedTags() {
+  const list = Object.keys(tagCopies).map(id => { const i = DB.items.find(x => x.id === id); return i ? {name:i.name, price:i.price, copies:tagCopies[id]} : null; }).filter(Boolean);
+  printTags(list);
+}
+
 // ─── RECEIVE MODE ─────────────────────────────────────────────────────────────
 let rcvPending = {}; // itemId -> count
 let rcvScannerInstance = null;
@@ -3424,8 +3624,9 @@ function renderRcvList() {
     </div>`;
   }).join('');
 }
-function commitReceive() {
+function commitReceive(withTags) {
   const ids = Object.keys(rcvPending);
+  const tagPreset = Object.assign({}, rcvPending);
   if (!ids.length) { toast('Nothing to commit', 'error'); return; }
   pushUndo('Receive shipment');
   const items = DB.items;
@@ -3438,6 +3639,7 @@ function commitReceive() {
   closeReceiveModal();
   renderTable(); renderStats();
   toast(total + ' units received across ' + ids.length + ' items', 'success');
+  if (withTags) openTagModal(tagPreset, 'Tags for this shipment: one per unit received');
 }
 function toggleRcvScanner() {
   if (rcvScannerInstance) { stopRcvScanner(); return; }
