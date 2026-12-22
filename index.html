@@ -492,7 +492,7 @@
   }
   .inv-row:active { background: var(--surface2); }
   .inv-main { flex: 1; min-width: 0; }
-  .inv-name { font-size: 14px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inv-name { font-size: 14px; font-weight: 600; color: var(--text); overflow: hidden; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: break-word; }
   .inv-sub { font-size: 11px; color: var(--muted); font-family: var(--font-mono); margin-top: 2px; }
   .inv-qty-wrap { text-align: right; flex-shrink: 0; }
   .inv-qty { font-family: var(--font-display); font-size: 20px; line-height: 1; }
@@ -501,6 +501,24 @@
   .inv-qty.out { color: var(--red); }
   .inv-qty-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
   .inv-row-actions { display: flex; gap: 4px; margin-left: 4px; }
+  .inv-price-wrap { text-align: right; flex-shrink: 0; min-width: 46px; }
+  .inv-price { font-family: var(--font-display); font-size: 20px; line-height: 1; color: var(--text); letter-spacing: 0.3px; }
+  .inv-price.none { color: var(--muted); }
+  .inv-tools { display: flex; gap: 8px; margin: 0 2px 8px; }
+  .inv-tools .btn { flex: 1; padding: 7px 4px; font-size: 11px; white-space: nowrap; }
+  .inv-tools .btn.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .inv-check { width: 22px; height: 22px; border-radius: 5px; border: 2px solid var(--border); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #fff; }
+  .inv-row.sel .inv-check { background: var(--brand); border-color: var(--brand); }
+  .inv-row.sel { background: rgba(106,155,220,0.1); }
+  .inv-row.selectable { cursor: pointer; }
+  #selBar { position: fixed; left: 0; right: 0; bottom: 60px; z-index: 170; display: none; background: var(--surface); border-top: 2px solid var(--brand); padding: 10px 14px; box-shadow: 0 -4px 20px rgba(0,0,0,0.25); }
+  #selBar.open { display: block; }
+  #selBar .sb-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+  #selBar .sb-top button { background: none; border: none; color: var(--accent); font-family: var(--font-mono); font-size: 12px; cursor: pointer; padding: 2px 4px; }
+  #selBar .sb-btns { display: flex; gap: 8px; }
+  #selBar .sb-btns .btn { flex: 1; padding: 10px 6px; font-size: 11px; }
+  body.selecting #fabAdd { display: none !important; }
+  body.selecting #invList { margin-bottom: 110px; }
 
   /* Summary tab */
   .sum-section-title { font-family: var(--font-display); font-size: 15px; letter-spacing: 2px; color: var(--accent); margin: 20px 2px 10px; }
@@ -585,10 +603,23 @@
     <input class="search-box" id="searchBox" placeholder="🔍  Search name, barcode, category…" oninput="renderTable()">
   </div>
   <div class="cat-chips" id="catChips"></div>
+  <div class="inv-tools" id="invTools">
+    <button class="btn" id="selToggleBtn" onclick="toggleSelectMode()">☑ Select</button>
+    <button class="btn" onclick="tagsForShown()">🏷 Tag shown</button>
+    <button class="btn" onclick="printAllStockTags()">🏷 All stock</button>
+  </div>
   <input type="file" id="pdfFileInput" accept=".pdf" style="display:none" onchange="handlePdfUpload(event)">
   <input type="file" id="csvFileInput" accept=".csv" style="display:none" onchange="handleCsvUpload(event)">
   <input type="file" id="xlsxFileInput" accept=".xlsx,.xls" style="display:none" onchange="handleExcelUpload(event)">
   <div id="invList" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-top:4px"></div>
+  <div id="selBar">
+    <div class="sb-top"><span id="selCount">0 selected</span><span><button onclick="selectAllShown()">Select all shown</button><button onclick="selClear()">Clear</button></span></div>
+    <div class="sb-btns">
+      <button class="btn" onclick="toggleSelectMode()">Done</button>
+      <button class="btn" onclick="printSelectedFromList('one')">🏷 1 each</button>
+      <button class="btn primary" onclick="printSelectedFromList('stock')">🏷 1 per unit</button>
+    </div>
+  </div>
 </div>
 
 <!-- SCAN VIEW -->
@@ -1060,7 +1091,8 @@
     <div id="tagPreview" class="tag-preview"></div>
     <div class="form-group" style="margin-bottom:10px"><input id="tagSearch" placeholder="Search items…" oninput="renderTagList()"></div>
     <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
-      <button class="btn" style="padding:6px 10px;font-size:11px" onclick="tagSetAll('stock')">Copies = stock</button>
+      <button class="btn" style="padding:6px 10px;font-size:11px" onclick="tagSetAll('everything')">All stock, whole inventory</button>
+      <button class="btn" style="padding:6px 10px;font-size:11px" onclick="tagSetAll('stock')">Copies = stock (shown)</button>
       <button class="btn" style="padding:6px 10px;font-size:11px" onclick="tagSetAll(1)">1 each (shown)</button>
       <button class="btn" style="padding:6px 10px;font-size:11px" onclick="tagSetAll(0)">Clear</button>
     </div>
@@ -1179,7 +1211,7 @@
     <div class="sheet-divider"></div>
     <div class="sheet-item" onclick="closeMoreSheet();openReceiveModal()"><span class="si-ico">📥</span><div>Receive shipment<div class="si-sub">Scan items into stock</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openCountModal()"><span class="si-ico">🔢</span><div>Inventory count<div class="si-sub">Physical count + discrepancies</div></div></div>
-    <div class="sheet-item" onclick="closeMoreSheet();openTagModal()"><span class="si-ico">🏷</span><div>Print price tags<div class="si-sub">2 x 1 in thermal labels</div></div></div>
+    <div class="sheet-item" onclick="closeMoreSheet();openTagModal()"><span class="si-ico">🏷</span><div>Print price tags<div class="si-sub">2 x 1 in labels · pick items or all stock</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openReorderModal()"><span class="si-ico">🔄</span><div>Reorder list<div class="si-sub">Items running low</div></div></div>
     <div class="sheet-divider"></div>
     <div class="sheet-item" onclick="closeMoreSheet();toggleTheme()"><span class="si-ico" id="sheetThemeIco">🌙</span><div><span id="sheetThemeLabel">Light mode</span><div class="si-sub" id="sheetThemeSub">Following phone setting</div></div></div>
@@ -1213,7 +1245,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.7.0';
+const APP_VERSION = '3.8.0';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -1531,6 +1563,9 @@ function renderTable() {
     if(typeof bv==='string') bv=bv.toLowerCase();
     return av<bv?-sortDir:av>bv?sortDir:0;
   });
+  lastShownItems = items;
+  const tools = document.getElementById('invTools'); if (tools) tools.style.display = showArchived ? 'none' : '';
+  if (showArchived && selectMode) setSelectMode(false);
   const body = document.getElementById('invList');
   if (!items.length) {
     body.innerHTML = showArchived
@@ -1580,28 +1615,86 @@ function setChipCat(cat) {
   renderTable();
 }
 
+// ─── BULK SELECT + TAG SHORTCUTS ─────────────────────────────────────────────
+let selectMode = false, selectedIds = new Set(), lastShownItems = [];
+function setSelectMode(on) {
+  selectMode = on;
+  if (!on) selectedIds.clear();
+  document.body.classList.toggle('selecting', on);
+  document.getElementById('selBar').classList.toggle('open', on);
+  const b = document.getElementById('selToggleBtn');
+  b.classList.toggle('on', on); b.textContent = on ? '☑ Done' : '☑ Select';
+  updateSelBar();
+}
+function toggleSelectMode() { setSelectMode(!selectMode); renderTable(); }
+function toggleSelect(id) {
+  if (selectedIds.has(id)) selectedIds.delete(id); else selectedIds.add(id);
+  renderTable(); updateSelBar();
+}
+function selectAllShown() { lastShownItems.forEach(i => { if (!i.archived) selectedIds.add(i.id); }); renderTable(); updateSelBar(); }
+function selClear() { selectedIds.clear(); renderTable(); updateSelBar(); }
+function updateSelBar() {
+  const el = document.getElementById('selCount'); if (!el) return;
+  const ids = [...selectedIds].filter(id => DB.items.some(i => i.id === id));
+  const units = ids.reduce((s, id) => { const i = DB.items.find(x => x.id === id); return s + (i && Number(i.price) > 0 ? Math.max(0, i.qty) : 0); }, 0);
+  el.textContent = ids.length + ' selected' + (ids.length ? ' · ' + units + ' units in stock' : '');
+}
+function presetFor(items, mode) {
+  const p = {};
+  items.forEach(i => { if (Number(i.price) > 0) { const c = mode === 'stock' ? Math.max(0, i.qty) : 1; if (c > 0) p[i.id] = c; } });
+  return p;
+}
+function printSelectedFromList(mode) {
+  const items = DB.items.filter(i => selectedIds.has(i.id));
+  if (!items.length) { toast('Select some items first', 'error'); return; }
+  const preset = presetFor(items, mode);
+  const skipped = items.filter(i => !(Number(i.price) > 0)).length;
+  if (!Object.keys(preset).length) { toast(mode === 'stock' ? 'None of these are in stock with a price' : 'None of these have a sell price', 'error'); return; }
+  openTagModal(preset, (mode === 'stock' ? 'One tag per unit in stock' : 'One tag each') + ' for ' + items.length + ' selected' + (skipped ? ' · ' + skipped + ' skipped, no price' : ''));
+}
+function tagsForShown() {
+  const q = (document.getElementById('searchBox').value || '').trim();
+  const items = lastShownItems.filter(i => !i.archived);
+  if (!q) { openTagModal(null, 'Pick items, or filter the list by a category first'); return; }
+  openTagModal(presetFor(items, 'one'), 'Showing "' + q + '": 1 each · tap Copies = stock for 1 per unit');
+}
+function printAllStockTags() {
+  const preset = presetFor(DB.items.filter(i => !i.archived), 'stock');
+  const n = Object.keys(preset).length;
+  if (!n) { toast('No in-stock items with a sell price', 'error'); return; }
+  const noPrice = DB.items.filter(i => !i.archived && i.qty > 0 && !(Number(i.price) > 0)).length;
+  openTagModal(preset, 'Whole inventory: one tag per unit in stock' + (noPrice ? ' · ' + noPrice + ' items skipped, no price' : ''));
+}
+
 function itemRowHTML(item) {
   const low = lowLevel(item), alerts = alertsOn(item);
   const qc = item.qty === 0 ? 'out' : (alerts && item.qty <= low) ? 'low' : 'ok';
   const qlabel = item.qty === 0 ? 'out' : (alerts && item.qty <= low) ? 'low stock' : 'in stock';
   const sub = [item.category, item.barcode ? 'UPC ' + item.barcode : null, item.notes ? item.notes.slice(0,28) : null].filter(Boolean).join(' · ');
-  return `<div class="inv-row" ${item.archived?'style="opacity:0.6"':''}>
+  const selectable = selectMode && !item.archived, picked = selectable && selectedIds.has(item.id);
+  const priced = Number(item.price) > 0;
+  return `<div class="inv-row${selectable?' selectable':''}${picked?' sel':''}" ${item.archived?'style="opacity:0.6"':''} ${selectable?`onclick="toggleSelect('${item.id}')"`:''}>
+    ${selectable?`<div class="inv-check">${picked?'✓':''}</div>`:''}
     <div class="inv-main">
       <div class="inv-name">${esc(item.name)}${item.archived?' <span style="font-family:var(--font-mono);font-size:8px;background:rgba(255,92,92,0.15);color:var(--red);border:1px solid rgba(255,92,92,0.3);padding:1px 5px;border-radius:3px;letter-spacing:1px;vertical-align:middle">NO REORDER</span>':''}</div>
       <div class="inv-sub">${(!item.archived && !alerts)?'<span class="noalert-tag">NO ALERT</span> ':''}${esc(sub || '—')}</div>
+    </div>
+    <div class="inv-price-wrap">
+      <div class="inv-price${priced?'':' none'}">${priced?esc(tagPriceText(item.price)):'—'}</div>
+      <div class="inv-qty-lbl">price</div>
     </div>
     <div class="inv-qty-wrap">
       <div class="inv-qty ${qc}">${item.qty}</div>
       <div class="inv-qty-lbl">${qlabel}</div>
     </div>
-    <div class="inv-row-actions">
+    ${selectable?'':`<div class="inv-row-actions">
       ${item.archived
         ? `<button class="icon-btn" title="Restore" onclick="unarchiveItem('${item.id}')">↩</button>
            <button class="icon-btn del" title="Delete" onclick="deleteItem('${item.id}')">✕</button>`
         : `<button class="icon-btn" title="Adjust qty" onclick="openAdjModal('${item.id}')">±</button>
            <button class="icon-btn" title="Edit" onclick="openEditModal('${item.id}')">✎</button>
            <button class="icon-btn" title="Archive" onclick="archiveItem('${item.id}')">🗄</button>`}
-    </div>
+    </div>`}
   </div>`;
 }
 
@@ -3546,6 +3639,7 @@ function tagAdjust(id, d) {
 }
 function tagSetAll(mode) {
   if (mode === 0) { tagCopies = {}; renderTagList(); return; }
+  if (mode === 'everything') { tagCopies = presetFor(DB.items.filter(i => !i.archived), 'stock'); document.getElementById('tagSearch').value = ''; renderTagList(); return; }
   tagItemsShown().forEach(i => { if (Number(i.price) > 0) { const c = mode === 'stock' ? i.qty : 1; if (c > 0) tagCopies[i.id] = c; else delete tagCopies[i.id]; } });
   renderTagList();
 }
