@@ -1108,10 +1108,9 @@
       <div class="form-group" style="margin-bottom:6px"><label>Label size</label>
         <select id="tagSizeSel" onchange="tagSetupChanged()">
           <option value="2.25x1.25">2.25 x 1.25 in (same as tote labels)</option>
-          <option value="2x1.25">2 x 1.25 in</option>
           <option value="2x1">2 x 1 in</option>
         </select></div>
-      <div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">Makes a PDF sized exactly to the label, 203 dpi, like the tote app. Print it from the PDF viewer.</div>
+      <div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">Prints the same way as Storage Finder: paper size = label size, scale 100%, margins None.</div>
     </details>
     <div class="form-group" style="margin-bottom:10px"><input id="tagSearch" placeholder="Search items…" oninput="renderTagList()"></div>
     <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
@@ -1122,7 +1121,7 @@
     </div>
     <label class="tag-skip"><input type="checkbox" id="tagSkipChk" checked onchange="tagSkip=this.checked;applyTagSkip();renderTagList()"><span>Skip tags already printed<div class="ts-sub">Only prints units without a tag, or all units if the price changed</div></span></label>
     <div id="tagList" style="max-height:38vh;overflow-y:auto"></div>
-    <div id="tagConfirm"><div id="tagPdfBox" style="margin-bottom:10px"></div>Did the tags print OK?<div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-top:3px">Yes marks them printed so they're skipped next time</div>
+    <div id="tagConfirm"><div id="tagPdfBox" style="margin-bottom:12px"></div>Did the tags print OK?<div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-top:3px">Yes marks them printed so they're skipped next time</div>
       <div class="tc-btns"><button class="btn" onclick="tagConfirmDone(false)">No, didn't print</button><button class="btn primary" onclick="tagConfirmDone(true)">Yes, mark printed</button></div>
     </div>
     <div class="modal-footer" id="tagFooter">
@@ -1273,7 +1272,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.9.2';
+const APP_VERSION = '3.9.3';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -3588,14 +3587,14 @@ function updateUndoBtn() {
 
 // ─── PRICE TAGS (thermal labels) ────────────────────────────────────
 let tagCopies = {}; // itemId -> copies
-// Label setup is saved per device. Default matches the tote labels: 2.25 x 1.25 in
-const TAG_SIZES = { '2.25x1.25': [2.25, 1.25], '2x1.25': [2, 1.25], '2x1': [2, 1] };
-const TAG_DPI = 203; // Nelko PL70e-BT print resolution
+// Label sizes and print method copied from Storage Finder (tote app) v7.1
+const TAG_SIZES = { '2x1': [2, 1], '2.25x1.25': [2.25, 1.25] };
+const TAG_DPI = 203; // Nelko PL70e-BT prints at 203 dpi: one image pixel = one printer dot
 function tagCfg() {
-  let c = {}; try { c = JSON.parse(localStorage.getItem('lf_tagcfg') || '{}'); } catch {}
-  return { size: TAG_SIZES[c.size] ? c.size : '2.25x1.25' };
+  let k = null; try { k = localStorage.getItem('lf_labelSize'); } catch {}
+  return { size: TAG_SIZES[k] ? k : '2.25x1.25' };
 }
-function saveTagCfg(c) { try { localStorage.setItem('lf_tagcfg', JSON.stringify(c)); } catch {} }
+function saveTagCfg(c) { try { localStorage.setItem('lf_labelSize', c.size); } catch {} }
 function tagDims(c) { const [w, h] = TAG_SIZES[(c || tagCfg()).size]; return { w, h }; }
 
 // Draw one tag on a canvas at printer resolution: black on white, name top-left, price bottom-right
@@ -3604,7 +3603,7 @@ function drawTagCanvas(name, price, cv) {
   const W = Math.round(w * TAG_DPI), H = Math.round(h * TAG_DPI), pt = TAG_DPI / 72;
   cv = cv || document.createElement('canvas');
   cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#000'; g.textBaseline = 'alphabetic';
   const padX = Math.round(0.09 * TAG_DPI), padY = Math.round(0.07 * TAG_DPI);
@@ -3649,66 +3648,63 @@ function drawTagCanvas(name, price, cv) {
   return cv;
 }
 
-// Minimal PDF writer: one page per label, page = label size, each page one full-bleed JPEG at 203 dpi
-function buildTagPdf(canvases) {
-  const { w, h } = tagDims(), PW = +(w * 72).toFixed(2), PH = +(h * 72).toFixed(2);
-  const enc = new TextEncoder(), chunks = [], offsets = [];
-  let len = 0;
-  const push = part => { const b = typeof part === 'string' ? enc.encode(part) : part; chunks.push(b); len += b.length; };
-  const objStart = n => { offsets[n] = len; push(n + ' 0 obj\n'); };
-  const n = canvases.length, pageIds = [], firstImg = 3;
-  push('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
-  canvases.forEach((cv, i) => {
-    const imgId = firstImg + i * 3, contId = imgId + 1, pageId = imgId + 2;
-    pageIds.push(pageId);
-    const bin = atob(cv.toDataURL('image/jpeg', 0.95).split(',')[1]);
-    const jpg = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) jpg[k] = bin.charCodeAt(k);
-    objStart(imgId);
-    push(`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);
-    push(jpg); push('\nendstream\nendobj\n');
-    const content = `q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
-    objStart(contId); push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`);
-    objStart(pageId); push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contId} 0 R >>\nendobj\n`);
-  });
-  objStart(1); push('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
-  objStart(2); push(`<< /Type /Pages /Kids [${pageIds.map(id => id + ' 0 R').join(' ')}] /Count ${n} >>\nendobj\n`);
-  const total = firstImg + n * 3, xref = len;
-  let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
-  for (let k = 1; k < total; k++) x += String(offsets[k]).padStart(10, '0') + ' 00000 n \n';
-  push(x + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-  return new Blob(chunks, { type: 'application/pdf' });
-}
 function tagPriceText(p) {
   const n = Number(p) || 0;
   if (!n) return '';
   return '$' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}));
 }
-let tagPdfUrl = null, tagPdfName = '';
-function printTags(list, opts) { // list: [{name, price, copies}]
-  opts = opts || {};
-  const canvases = [];
-  list.forEach(t => { if (t.copies > 0) { const cv = drawTagCanvas(t.name, t.price); for (let k = 0; k < t.copies; k++) canvases.push(cv); } });
-  if (!canvases.length) { toast('No tags to print', 'error'); return false; }
-  const blob = buildTagPdf(canvases);
-  if (tagPdfUrl) URL.revokeObjectURL(tagPdfUrl);
-  tagPdfUrl = URL.createObjectURL(blob);
+// Same as Storage Finder printLabels(): new window, one PNG per page at the label size, then print
+let tagLastList = null;
+function tagExpand(list) {
+  const imgs = [];
+  list.forEach(t => { if (t.copies > 0) { const src = drawTagCanvas(t.name, t.price).toDataURL('image/png'); for (let k = 0; k < t.copies; k++) imgs.push(src); } });
+  return imgs;
+}
+function printTags(list) { // list: [{name, price, copies}]
   const { w, h } = tagDims();
-  tagPdfName = `Price tags ${w}x${h} ${new Date().toISOString().slice(0,10)} (${canvases.length}).pdf`;
-  const box = document.getElementById('tagPdfBox');
-  if (box) box.innerHTML = `<div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-bottom:6px">PDF ready: ${canvases.length} label${canvases.length!==1?'s':''}, ${w} x ${h} in</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="openTagPdf()">📄 Open PDF to print</button><button class="btn" onclick="downloadTagPdf()">⬇ Save PDF</button></div>`;
-  if (opts.open !== false) openTagPdf();
+  const srcs = tagExpand(list);
+  if (!srcs.length) { toast('No tags to print', 'error'); return false; }
+  tagLastList = list;
+  const imgs = srcs.map(src => '<img src="' + src + '">').join('');
+  const win = window.open('', '_blank');
+  if (!win) { toast('Allow popups for this page to print, or use PDF', 'error'); showTagPdfBox(); return false; }
+  try {
+    win.document.write('<!DOCTYPE html><html><head><title>Labels</title><style>@page{size:' + w + 'in ' + h + 'in;margin:0}' +
+      'html,body{margin:0;padding:0}img{display:block;width:' + w + 'in;height:' + h + 'in;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}</style></head><body>' +
+      imgs + '<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>');
+    win.document.close();
+  } catch (e) { toast('Could not open print window; use PDF instead', 'error'); }
+  showTagPdfBox();
   return true;
 }
-function openTagPdf() {
-  if (!tagPdfUrl) return;
-  const win = window.open(tagPdfUrl, '_blank');
-  if (!win) downloadTagPdf();
+function showTagPdfBox() {
+  const box = document.getElementById('tagPdfBox'); if (!box) return;
+  const { w, h } = tagDims();
+  box.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="printTags(tagLastList)">🖨 Print again</button><button class="btn" onclick="makeTagPdf(tagLastList)">📄 PDF for Nelko app</button></div>
+    <div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-top:6px"><b>Computer (USB):</b> choose the Nelko, paper size = ${w} x ${h} in, scale 100%, margins None. <b>Phone:</b> PDF, then share it to the Nelko app and set the label size.</div>`;
 }
-function downloadTagPdf() {
-  if (!tagPdfUrl) return;
-  const a = document.createElement('a'); a.href = tagPdfUrl; a.download = tagPdfName;
-  document.body.appendChild(a); a.click(); a.remove();
+// Same as Storage Finder makePdf(): jsPDF 2.5.1, page = label size, one PNG per page
+function loadJsPdf() {
+  if (window.jspdf) return Promise.resolve(window.jspdf.jsPDF);
+  return new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    sc.onload = () => res(window.jspdf.jsPDF);
+    sc.onerror = () => rej(new Error('Could not load the PDF library'));
+    document.head.appendChild(sc);
+  });
+}
+function makeTagPdf(list) {
+  if (!list) return;
+  const { w, h } = tagDims(), orient = w > h ? 'landscape' : 'portrait';
+  const srcs = tagExpand(list);
+  if (!srcs.length) return;
+  toast('Making PDF of ' + srcs.length + ' label' + (srcs.length === 1 ? '' : 's') + '…');
+  loadJsPdf().then(jsPDF => {
+    const doc = new jsPDF({ orientation: orient, unit: 'in', format: [w, h], compress: true });
+    srcs.forEach((src, n) => { if (n) doc.addPage([w, h], orient); doc.addImage(src, 'PNG', 0, 0, w, h, undefined, 'FAST'); });
+    doc.save('Price tags ' + w + 'x' + h + ' ' + new Date().toISOString().slice(0,10) + '.pdf');
+  }).catch(e => toast('PDF failed: ' + (e.message || e), 'error'));
 }
 function printTagFromForm() {
   const name = document.getElementById('fName').value.trim();
