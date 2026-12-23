@@ -1107,8 +1107,8 @@
       <summary>Label setup: <span id="tagSetupSum"></span></summary>
       <div class="form-group" style="margin-bottom:6px"><label>Label size</label>
         <select id="tagSizeSel" onchange="tagSetupChanged()">
-          <option value="2.25x1.25">2.25 x 1.25 in (same as tote labels)</option>
-          <option value="2x1">2 x 1 in</option>
+          <option value="2x1">2 x 1 in (price tags)</option>
+          <option value="2.25x1.25">2.25 x 1.25 in (tote label size)</option>
         </select></div>
       <div class="form-group" style="margin-bottom:6px"><label>Turn label</label>
         <select id="tagTurnSel" onchange="tagSetupChanged()">
@@ -1278,7 +1278,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.9.4';
+const APP_VERSION = '3.9.5';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -3596,9 +3596,10 @@ let tagCopies = {}; // itemId -> copies
 // Label sizes and print method copied from Storage Finder (tote app) v7.1
 const TAG_SIZES = { '2x1': [2, 1], '2.25x1.25': [2.25, 1.25] };
 const TAG_DPI = 203; // Nelko PL70e-BT prints at 203 dpi: one image pixel = one printer dot
+try { if (!localStorage.getItem('lf_labelDefault2x1')) { localStorage.setItem('lf_labelSize', '2x1'); localStorage.setItem('lf_labelTurn', '0'); localStorage.setItem('lf_labelDefault2x1', '1'); } } catch {}
 function tagCfg() {
   let k = null; try { k = localStorage.getItem('lf_labelSize'); } catch {}
-  return { size: TAG_SIZES[k] ? k : '2.25x1.25' };
+  return { size: TAG_SIZES[k] ? k : '2x1' };
 }
 function saveTagCfg(c) { try { localStorage.setItem('lf_labelSize', c.size); } catch {} }
 function tagDims(c) { const [w, h] = TAG_SIZES[(c || tagCfg()).size]; return { w, h }; }
