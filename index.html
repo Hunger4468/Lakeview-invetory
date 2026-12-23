@@ -548,20 +548,23 @@
   .tag-row .tr-sub .tg { color:var(--green); }
   .tag-row .tr-sub .tg.chg { color:var(--warn); }
   .tag-row .tr-reset { background:none; border:none; color:var(--accent); font-family:var(--font-mono); font-size:10px; cursor:pointer; padding:0 2px; text-decoration:underline; }
+  .tag-setup { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:8px 12px; margin:0 0 12px; font-size:12px; }
+  .tag-setup summary { cursor:pointer; font-family:var(--font-mono); font-size:11px; color:var(--muted); }
+  .tag-setup[open] summary { margin-bottom:10px; }
+  .tsu-grid { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:8px; }
+  .tsu-grid .form-group { margin-bottom:8px; }
   .tag-skip { display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:12px; cursor:pointer; }
   .tag-skip input { width:18px; height:18px; accent-color:var(--brand); }
   .tag-skip .ts-sub { font-family:var(--font-mono); font-size:10px; color:var(--muted); }
   .tag-info { font-family:var(--font-mono); font-size:11px; color:var(--muted); margin:-4px 0 12px; }
   .tag-info button { background:none; border:none; color:var(--accent); font-family:var(--font-mono); font-size:11px; text-decoration:underline; cursor:pointer; padding:0 4px; }
   #tagConfirm { display:none; background:var(--surface2); border:1px solid var(--brand); border-radius:8px; padding:12px; margin-top:14px; font-size:13px; }
-  #tagConfirm .tc-btns { display:flex; gap:8px; justify-content:flex-end; margin-top:10px; }
+  #tagConfirm .tc-btns { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin-top:10px; }
   .tag-row .tr-name { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .tag-row .tr-sub { font-family:var(--font-mono); font-size:10px; color:var(--muted); }
   .tag-row .tr-sub .np { color:var(--warn); }
-  .tag-preview { box-sizing:content-box; width:2in; height:1in; background:#fff; color:#000; border:1px dashed var(--border); border-radius:4px; margin:0 auto 12px; }
-  .tag-preview .ptag { width:2in; height:1in; box-sizing:border-box; padding:0.06in 0.09in 0.05in; display:flex; flex-direction:column; justify-content:space-between; overflow:hidden; background:#fff; color:#000; font-family:Arial, Helvetica, sans-serif; border-radius:4px; }
-  .tag-preview .ptag-name { font-weight:700; line-height:1.12; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; word-break:break-word; }
-  .tag-preview .ptag-price { font-weight:800; font-size:22pt; line-height:1; text-align:right; letter-spacing:-0.5px; }
+  .tag-preview { width:fit-content; background:#fff; border:1px dashed var(--border); border-radius:4px; margin:0 auto 12px; line-height:0; }
+  .tag-preview canvas { display:block; height:auto; border-radius:4px; }
 </style>
 </head>
 <body>
@@ -1099,7 +1102,17 @@
     <button class="close-btn" onclick="hideModal('tagModal')">✕</button>
     <h2>🏷 PRICE TAGS</h2>
     <div id="tagNote" style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin:-6px 0 12px">2 x 1 in labels · set copies for each item</div>
-    <div id="tagPreview" class="tag-preview"></div>
+    <div id="tagPreview" class="tag-preview"><canvas id="tagPreviewCanvas"></canvas></div>
+    <details class="tag-setup" id="tagSetup">
+      <summary>Label setup: <span id="tagSetupSum"></span></summary>
+      <div class="form-group" style="margin-bottom:6px"><label>Label size</label>
+        <select id="tagSizeSel" onchange="tagSetupChanged()">
+          <option value="2.25x1.25">2.25 x 1.25 in (same as tote labels)</option>
+          <option value="2x1.25">2 x 1.25 in</option>
+          <option value="2x1">2 x 1 in</option>
+        </select></div>
+      <div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">Makes a PDF sized exactly to the label, 203 dpi, like the tote app. Print it from the PDF viewer.</div>
+    </details>
     <div class="form-group" style="margin-bottom:10px"><input id="tagSearch" placeholder="Search items…" oninput="renderTagList()"></div>
     <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
       <button class="btn" style="padding:6px 10px;font-size:11px" onclick="tagSetAll('everything')">All stock, whole inventory</button>
@@ -1109,7 +1122,7 @@
     </div>
     <label class="tag-skip"><input type="checkbox" id="tagSkipChk" checked onchange="tagSkip=this.checked;applyTagSkip();renderTagList()"><span>Skip tags already printed<div class="ts-sub">Only prints units without a tag, or all units if the price changed</div></span></label>
     <div id="tagList" style="max-height:38vh;overflow-y:auto"></div>
-    <div id="tagConfirm">Did the tags print OK?<div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-top:3px">Yes marks them printed so they're skipped next time</div>
+    <div id="tagConfirm"><div id="tagPdfBox" style="margin-bottom:10px"></div>Did the tags print OK?<div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-top:3px">Yes marks them printed so they're skipped next time</div>
       <div class="tc-btns"><button class="btn" onclick="tagConfirmDone(false)">No, didn't print</button><button class="btn primary" onclick="tagConfirmDone(true)">Yes, mark printed</button></div>
     </div>
     <div class="modal-footer" id="tagFooter">
@@ -1226,7 +1239,7 @@
     <div class="sheet-divider"></div>
     <div class="sheet-item" onclick="closeMoreSheet();openReceiveModal()"><span class="si-ico">📥</span><div>Receive shipment<div class="si-sub">Scan items into stock</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openCountModal()"><span class="si-ico">🔢</span><div>Inventory count<div class="si-sub">Physical count + discrepancies</div></div></div>
-    <div class="sheet-item" onclick="closeMoreSheet();openTagModal()"><span class="si-ico">🏷</span><div>Print price tags<div class="si-sub">2 x 1 in labels · pick items or all stock</div></div></div>
+    <div class="sheet-item" onclick="closeMoreSheet();openTagModal()"><span class="si-ico">🏷</span><div>Print price tags<div class="si-sub">Pick items or all stock · set label size</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openReorderModal()"><span class="si-ico">🔄</span><div>Reorder list<div class="si-sub">Items running low</div></div></div>
     <div class="sheet-divider"></div>
     <div class="sheet-item" onclick="closeMoreSheet();toggleTheme()"><span class="si-ico" id="sheetThemeIco">🌙</span><div><span id="sheetThemeLabel">Light mode</span><div class="si-sub" id="sheetThemeSub">Following phone setting</div></div></div>
@@ -1260,7 +1273,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.9.0';
+const APP_VERSION = '3.9.2';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -3573,46 +3586,129 @@ function updateUndoBtn() {
 }
 
 
-// ─── PRICE TAGS (2 x 1 in thermal labels) ────────────────────────────────────
+// ─── PRICE TAGS (thermal labels) ────────────────────────────────────
 let tagCopies = {}; // itemId -> copies
-const TAG_PRINT_CSS = `
-  @page { size: 2in 1in; margin: 0; }
-  html, body { margin: 0; padding: 0; background: #fff; }
-  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .ptag { width: 2in; height: 1in; padding: 0.06in 0.09in 0.05in; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; break-after: page; page-break-after: always; }
-  .ptag:last-child { break-after: auto; page-break-after: auto; }
-  .ptag-name { font-weight: 700; line-height: 1.12; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; word-break: break-word; }
-  .ptag-price { font-weight: 800; font-size: 22pt; line-height: 1; text-align: right; letter-spacing: -0.5px; }
-`;
+// Label setup is saved per device. Default matches the tote labels: 2.25 x 1.25 in
+const TAG_SIZES = { '2.25x1.25': [2.25, 1.25], '2x1.25': [2, 1.25], '2x1': [2, 1] };
+const TAG_DPI = 203; // Nelko PL70e-BT print resolution
+function tagCfg() {
+  let c = {}; try { c = JSON.parse(localStorage.getItem('lf_tagcfg') || '{}'); } catch {}
+  return { size: TAG_SIZES[c.size] ? c.size : '2.25x1.25' };
+}
+function saveTagCfg(c) { try { localStorage.setItem('lf_tagcfg', JSON.stringify(c)); } catch {} }
+function tagDims(c) { const [w, h] = TAG_SIZES[(c || tagCfg()).size]; return { w, h }; }
+
+// Draw one tag on a canvas at printer resolution: black on white, name top-left, price bottom-right
+function drawTagCanvas(name, price, cv) {
+  const { w, h } = tagDims();
+  const W = Math.round(w * TAG_DPI), H = Math.round(h * TAG_DPI), pt = TAG_DPI / 72;
+  cv = cv || document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#000'; g.textBaseline = 'alphabetic';
+  const padX = Math.round(0.09 * TAG_DPI), padY = Math.round(0.07 * TAG_DPI);
+  const priceTxt = tagPriceText(price);
+  let pricePt = h >= 1.2 ? 30 : 23;
+  g.font = `800 ${pricePt * pt}px Arial, Helvetica, sans-serif`;
+  while (g.measureText(priceTxt).width > W - 2 * padX && pricePt > 12) { pricePt -= 1; g.font = `800 ${pricePt * pt}px Arial, Helvetica, sans-serif`; }
+  const priceH = pricePt * pt * 0.78;
+  if (priceTxt) g.fillText(priceTxt, W - padX - g.measureText(priceTxt).width, H - padY);
+  // Name: largest font that fits the space above the price
+  const areaH = H - 2 * padY - priceH - 0.05 * TAG_DPI, maxW = W - 2 * padX;
+  const wrap = (txt, px) => {
+    g.font = `700 ${px}px Arial, Helvetica, sans-serif`;
+    const lines = []; let cur = '';
+    String(txt).split(/\s+/).filter(Boolean).forEach(word => {
+      while (g.measureText(word).width > maxW) { // break very long words
+        let k = word.length; while (k > 1 && g.measureText(word.slice(0, k)).width > maxW) k--;
+        if (cur) { lines.push(cur); cur = ''; }
+        lines.push(word.slice(0, k)); word = word.slice(k);
+      }
+      const t = cur ? cur + ' ' + word : word;
+      if (g.measureText(t).width <= maxW) cur = t; else { if (cur) lines.push(cur); cur = word; }
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  };
+  let namePt = h >= 1.2 ? 15 : 13, lines, lh;
+  for (; namePt >= 7; namePt -= 0.5) {
+    lh = namePt * pt * 1.12; lines = wrap(name, namePt * pt);
+    if (lines.length * lh <= areaH) break;
+  }
+  if (namePt < 7) { namePt = 7; lh = 7 * pt * 1.12; lines = wrap(name, 7 * pt); }
+  const maxLines = Math.max(1, Math.floor(areaH / lh));
+  if (lines.length > maxLines) {
+    lines = lines.slice(0, maxLines);
+    let last = lines[maxLines - 1];
+    while (last.length > 1 && g.measureText(last + '…').width > maxW) last = last.slice(0, -1);
+    lines[maxLines - 1] = last.replace(/\s+$/, '') + '…';
+  }
+  g.font = `700 ${namePt * pt}px Arial, Helvetica, sans-serif`;
+  lines.forEach((ln, k) => g.fillText(ln, padX, padY + namePt * pt * 0.95 + k * lh));
+  return cv;
+}
+
+// Minimal PDF writer: one page per label, page = label size, each page one full-bleed JPEG at 203 dpi
+function buildTagPdf(canvases) {
+  const { w, h } = tagDims(), PW = +(w * 72).toFixed(2), PH = +(h * 72).toFixed(2);
+  const enc = new TextEncoder(), chunks = [], offsets = [];
+  let len = 0;
+  const push = part => { const b = typeof part === 'string' ? enc.encode(part) : part; chunks.push(b); len += b.length; };
+  const objStart = n => { offsets[n] = len; push(n + ' 0 obj\n'); };
+  const n = canvases.length, pageIds = [], firstImg = 3;
+  push('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
+  canvases.forEach((cv, i) => {
+    const imgId = firstImg + i * 3, contId = imgId + 1, pageId = imgId + 2;
+    pageIds.push(pageId);
+    const bin = atob(cv.toDataURL('image/jpeg', 0.95).split(',')[1]);
+    const jpg = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) jpg[k] = bin.charCodeAt(k);
+    objStart(imgId);
+    push(`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);
+    push(jpg); push('\nendstream\nendobj\n');
+    const content = `q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
+    objStart(contId); push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`);
+    objStart(pageId); push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contId} 0 R >>\nendobj\n`);
+  });
+  objStart(1); push('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  objStart(2); push(`<< /Type /Pages /Kids [${pageIds.map(id => id + ' 0 R').join(' ')}] /Count ${n} >>\nendobj\n`);
+  const total = firstImg + n * 3, xref = len;
+  let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let k = 1; k < total; k++) x += String(offsets[k]).padStart(10, '0') + ' 00000 n \n';
+  push(x + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(chunks, { type: 'application/pdf' });
+}
 function tagPriceText(p) {
   const n = Number(p) || 0;
   if (!n) return '';
   return '$' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}));
 }
-function tagNameStyle(name) {
-  const n = String(name||'').length;
-  const [pt, lines] = n <= 18 ? [13, 2] : n <= 32 ? [12, 2] : n <= 48 ? [10, 3] : n <= 70 ? [9, 3] : [8, 3];
-  return `font-size:${pt}pt;-webkit-line-clamp:${lines}`;
+let tagPdfUrl = null, tagPdfName = '';
+function printTags(list, opts) { // list: [{name, price, copies}]
+  opts = opts || {};
+  const canvases = [];
+  list.forEach(t => { if (t.copies > 0) { const cv = drawTagCanvas(t.name, t.price); for (let k = 0; k < t.copies; k++) canvases.push(cv); } });
+  if (!canvases.length) { toast('No tags to print', 'error'); return false; }
+  const blob = buildTagPdf(canvases);
+  if (tagPdfUrl) URL.revokeObjectURL(tagPdfUrl);
+  tagPdfUrl = URL.createObjectURL(blob);
+  const { w, h } = tagDims();
+  tagPdfName = `Price tags ${w}x${h} ${new Date().toISOString().slice(0,10)} (${canvases.length}).pdf`;
+  const box = document.getElementById('tagPdfBox');
+  if (box) box.innerHTML = `<div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-bottom:6px">PDF ready: ${canvases.length} label${canvases.length!==1?'s':''}, ${w} x ${h} in</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="openTagPdf()">📄 Open PDF to print</button><button class="btn" onclick="downloadTagPdf()">⬇ Save PDF</button></div>`;
+  if (opts.open !== false) openTagPdf();
+  return true;
 }
-function tagHTML(name, price) {
-  return `<div class="ptag"><div class="ptag-name" style="${tagNameStyle(name)}">${esc(name)}</div><div class="ptag-price">${esc(tagPriceText(price))}</div></div>`;
+function openTagPdf() {
+  if (!tagPdfUrl) return;
+  const win = window.open(tagPdfUrl, '_blank');
+  if (!win) downloadTagPdf();
 }
-function printTags(list) { // list: [{name, price, copies}]
-  const html = [];
-  list.forEach(t => { for (let k = 0; k < t.copies; k++) html.push(tagHTML(t.name, t.price)); });
-  if (!html.length) { toast('No tags to print', 'error'); return; }
-  // Print from an isolated frame so only the labels are on the page, one per 2 x 1 in page
-  const old = document.getElementById('tagPrintFrame'); if (old) old.remove();
-  const f = document.createElement('iframe');
-  f.id = 'tagPrintFrame';
-  f.setAttribute('aria-hidden', 'true');
-  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
-  document.body.appendChild(f);
-  const d = f.contentDocument;
-  d.open();
-  d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Price tags</title><style>' + TAG_PRINT_CSS + '</style></head><body>' + html.join('') + '</body></html>');
-  d.close();
-  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Print failed: ' + e.message, 'error'); } }, 250);
+function downloadTagPdf() {
+  if (!tagPdfUrl) return;
+  const a = document.createElement('a'); a.href = tagPdfUrl; a.download = tagPdfName;
+  document.body.appendChild(a); a.click(); a.remove();
 }
 function printTagFromForm() {
   const name = document.getElementById('fName').value.trim();
@@ -3633,12 +3729,28 @@ function applyTagSkip() {
     if (c > 0) tagCopies[id] = c;
   });
 }
+function loadTagSetupUI() {
+  document.getElementById('tagSizeSel').value = tagCfg().size;
+  updateTagSetupSum();
+}
+function updateTagSetupSum() {
+  const { w, h } = tagDims();
+  document.getElementById('tagSetupSum').textContent = `${w} x ${h} in`;
+  const note = document.getElementById('tagNote');
+  if (note && /in labels/.test(note.textContent)) note.textContent = note.textContent.replace(/[\d.]+ x [\d.]+ in labels/, `${w} x ${h} in labels`);
+}
+function tagSetupChanged() {
+  saveTagCfg({ size: document.getElementById('tagSizeSel').value });
+  updateTagSetupSum();
+  updateTagFooter();
+}
 function openTagModal(preset, note) {
+  loadTagSetupUI();
   tagReq = {}; tagManual = new Set(); tagSkip = true; tagLastPrint = null;
   document.getElementById('tagSkipChk').checked = true;
   if (preset) Object.keys(preset).forEach(id => { const it = DB.items.find(i => i.id === id); if (it && Number(it.price) > 0 && preset[id] > 0) tagReq[id] = preset[id]; });
   applyTagSkip();
-  document.getElementById('tagNote').textContent = note || '2 x 1 in labels · set copies for each item';
+  document.getElementById('tagNote').textContent = note || (tagDims().w + ' x ' + tagDims().h + ' in labels · set copies for each item');
   document.getElementById('tagSearch').value = '';
   showTagConfirm(false);
   renderTagList();
@@ -3701,7 +3813,9 @@ function updateTagFooter() {
   btn.textContent = total ? `Print ${total} tag${total !== 1 ? 's' : ''}` : (Object.keys(tagReq).length && tagSkip ? 'All already printed' : 'Print');
   btn.disabled = !total; btn.style.opacity = total ? '1' : '0.5';
   const first = DB.items.find(i => i.id === ids[0]) || tagItemsShown().find(i => Number(i.price) > 0);
-  document.getElementById('tagPreview').innerHTML = first ? tagHTML(first.name, first.price) : '';
+  const pv = document.getElementById('tagPreviewCanvas');
+  if (first) { drawTagCanvas(first.name, first.price, pv); pv.style.width = tagDims().w + 'in'; document.getElementById('tagPreview').style.display = ''; }
+  else document.getElementById('tagPreview').style.display = 'none';
 }
 function showTagConfirm(on) {
   document.getElementById('tagConfirm').style.display = on ? 'block' : 'none';
