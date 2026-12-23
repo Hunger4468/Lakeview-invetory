@@ -1110,6 +1110,12 @@
           <option value="2.25x1.25">2.25 x 1.25 in (same as tote labels)</option>
           <option value="2x1">2 x 1 in</option>
         </select></div>
+      <div class="form-group" style="margin-bottom:6px"><label>Turn label</label>
+        <select id="tagTurnSel" onchange="tagSetupChanged()">
+          <option value="0">Normal</option>
+          <option value="90">Turn 90° right</option>
+          <option value="270">Turn 90° left</option>
+        </select></div>
       <div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">Prints the same way as Storage Finder: paper size = label size, scale 100%, margins None.</div>
     </details>
     <div class="form-group" style="margin-bottom:10px"><input id="tagSearch" placeholder="Search items…" oninput="renderTagList()"></div>
@@ -1272,7 +1278,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.9.3';
+const APP_VERSION = '3.9.4';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -3596,6 +3602,18 @@ function tagCfg() {
 }
 function saveTagCfg(c) { try { localStorage.setItem('lf_labelSize', c.size); } catch {} }
 function tagDims(c) { const [w, h] = TAG_SIZES[(c || tagCfg()).size]; return { w, h }; }
+// Turn: some printer setups feed the label sideways. 0 = as drawn, 90 = turn right, 270 = turn left
+function tagTurn() { let t = 0; try { t = Number(localStorage.getItem('lf_labelTurn')) || 0; } catch {} return [0, 90, 270].includes(t) ? t : 0; }
+function tagPageDims() { const { w, h } = tagDims(); return tagTurn() ? { w: h, h: w } : { w, h }; }
+function turnCanvas(cv, deg) {
+  if (!deg) return cv;
+  const out = document.createElement('canvas'); out.width = cv.height; out.height = cv.width;
+  const g = out.getContext('2d'); g.imageSmoothingEnabled = false;
+  if (deg === 90) { g.translate(out.width, 0); g.rotate(Math.PI / 2); }
+  else { g.translate(0, out.height); g.rotate(-Math.PI / 2); }
+  g.drawImage(cv, 0, 0);
+  return out;
+}
 
 // Draw one tag on a canvas at printer resolution: black on white, name top-left, price bottom-right
 function drawTagCanvas(name, price, cv) {
@@ -3657,11 +3675,12 @@ function tagPriceText(p) {
 let tagLastList = null;
 function tagExpand(list) {
   const imgs = [];
-  list.forEach(t => { if (t.copies > 0) { const src = drawTagCanvas(t.name, t.price).toDataURL('image/png'); for (let k = 0; k < t.copies; k++) imgs.push(src); } });
+  const turn = tagTurn();
+  list.forEach(t => { if (t.copies > 0) { const src = turnCanvas(drawTagCanvas(t.name, t.price), turn).toDataURL('image/png'); for (let k = 0; k < t.copies; k++) imgs.push(src); } });
   return imgs;
 }
 function printTags(list) { // list: [{name, price, copies}]
-  const { w, h } = tagDims();
+  const { w, h } = tagPageDims();
   const srcs = tagExpand(list);
   if (!srcs.length) { toast('No tags to print', 'error'); return false; }
   tagLastList = list;
@@ -3679,7 +3698,7 @@ function printTags(list) { // list: [{name, price, copies}]
 }
 function showTagPdfBox() {
   const box = document.getElementById('tagPdfBox'); if (!box) return;
-  const { w, h } = tagDims();
+  const { w, h } = tagPageDims();
   box.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="printTags(tagLastList)">🖨 Print again</button><button class="btn" onclick="makeTagPdf(tagLastList)">📄 PDF for Nelko app</button></div>
     <div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-top:6px"><b>Computer (USB):</b> choose the Nelko, paper size = ${w} x ${h} in, scale 100%, margins None. <b>Phone:</b> PDF, then share it to the Nelko app and set the label size.</div>`;
 }
@@ -3696,7 +3715,7 @@ function loadJsPdf() {
 }
 function makeTagPdf(list) {
   if (!list) return;
-  const { w, h } = tagDims(), orient = w > h ? 'landscape' : 'portrait';
+  const { w, h } = tagPageDims(), orient = w > h ? 'landscape' : 'portrait';
   const srcs = tagExpand(list);
   if (!srcs.length) return;
   toast('Making PDF of ' + srcs.length + ' label' + (srcs.length === 1 ? '' : 's') + '…');
@@ -3727,16 +3746,18 @@ function applyTagSkip() {
 }
 function loadTagSetupUI() {
   document.getElementById('tagSizeSel').value = tagCfg().size;
+  document.getElementById('tagTurnSel').value = String(tagTurn());
   updateTagSetupSum();
 }
 function updateTagSetupSum() {
   const { w, h } = tagDims();
-  document.getElementById('tagSetupSum').textContent = `${w} x ${h} in`;
+  document.getElementById('tagSetupSum').textContent = `${w} x ${h} in` + (tagTurn() ? ` · turned ${tagTurn() === 90 ? 'right' : 'left'}` : '');
   const note = document.getElementById('tagNote');
   if (note && /in labels/.test(note.textContent)) note.textContent = note.textContent.replace(/[\d.]+ x [\d.]+ in labels/, `${w} x ${h} in labels`);
 }
 function tagSetupChanged() {
   saveTagCfg({ size: document.getElementById('tagSizeSel').value });
+  try { localStorage.setItem('lf_labelTurn', document.getElementById('tagTurnSel').value); } catch {}
   updateTagSetupSum();
   updateTagFooter();
 }
