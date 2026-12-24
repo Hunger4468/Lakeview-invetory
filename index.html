@@ -494,15 +494,15 @@
   .inv-main { flex: 1; min-width: 0; }
   .inv-name { font-size: 14px; font-weight: 600; color: var(--text); overflow: hidden; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: break-word; }
   .inv-sub { font-size: 11px; color: var(--muted); font-family: var(--font-mono); margin-top: 2px; }
-  .inv-qty-wrap { text-align: right; flex-shrink: 0; }
+  .inv-qty-wrap { text-align: right; flex-shrink: 0; width: 40px; }
   .inv-qty { font-family: var(--font-display); font-size: 20px; line-height: 1; }
   .inv-qty.ok { color: var(--green); }
   .inv-qty.low { color: var(--warn); }
   .inv-qty.out { color: var(--red); }
   .inv-qty-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
   .inv-row-actions { display: flex; gap: 4px; margin-left: 4px; }
-  .inv-price-wrap { text-align: right; flex-shrink: 0; min-width: 46px; }
-  .inv-price { font-family: var(--font-display); font-size: 20px; line-height: 1; color: var(--text); letter-spacing: 0.3px; }
+  .inv-price-wrap { text-align: right; flex-shrink: 0; width: 76px; }
+  .inv-price { font-family: var(--font-mono); font-weight: 700; font-size: 14px; line-height: 20px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .inv-price.none { color: var(--muted); }
   .inv-tools { display: flex; gap: 8px; margin: 0 2px 8px; }
   .inv-tools .btn { flex: 1; padding: 7px 4px; font-size: 11px; white-space: nowrap; }
@@ -553,6 +553,18 @@
   .tag-setup[open] summary { margin-bottom:10px; }
   .tsu-grid { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:8px; }
   .tsu-grid .form-group { margin-bottom:8px; }
+  #tagModal .modal.tag-page { max-width:720px; width:100%; max-height:94vh; overflow-y:auto; }
+  .tag-checks { display:flex; gap:16px; flex-wrap:wrap; }
+  .tag-actions { display:flex; gap:6px; flex-wrap:wrap; margin:2px 0 8px; }
+  .tag-actions .btn { padding:6px 10px; font-size:11px; }
+  .tag-count { font-family:var(--font-mono); font-size:11px; color:var(--muted); margin:0 2px 8px; }
+  .tag-row { cursor:pointer; }
+  .tag-row .tr-stat { font-family:var(--font-mono); font-size:10px; margin-top:2px; }
+  .tag-row .tr-stat .ok { color:var(--green); }
+  .tag-row .tr-stat .np2 { color:var(--warn); border:1px solid var(--warn); border-radius:3px; padding:0 4px; font-weight:700; }
+  .tag-row .tr-stat .chg { color:var(--red); border:1px solid var(--red); border-radius:3px; padding:0 4px; font-weight:700; }
+  .tag-row .tr-stat .part { color:var(--warn); }
+  .tag-footer { position:sticky; bottom:-24px; background:var(--surface); padding-bottom:6px; margin-bottom:-6px; z-index:2; }
   .tag-skip { display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:12px; cursor:pointer; }
   .tag-skip input { width:18px; height:18px; accent-color:var(--brand); }
   .tag-skip .ts-sub { font-family:var(--font-mono); font-size:10px; color:var(--muted); }
@@ -616,23 +628,10 @@
     <input class="search-box" id="searchBox" placeholder="🔍  Search name, barcode, category…" oninput="renderTable()">
   </div>
   <div class="cat-chips" id="catChips"></div>
-  <div class="inv-tools" id="invTools">
-    <button class="btn" id="selToggleBtn" onclick="toggleSelectMode()">☑ Select</button>
-    <button class="btn" onclick="tagsForShown()">🏷 Tag shown</button>
-    <button class="btn" onclick="printAllStockTags()">🏷 All stock</button>
-  </div>
   <input type="file" id="pdfFileInput" accept=".pdf" style="display:none" onchange="handlePdfUpload(event)">
   <input type="file" id="csvFileInput" accept=".csv" style="display:none" onchange="handleCsvUpload(event)">
   <input type="file" id="xlsxFileInput" accept=".xlsx,.xls" style="display:none" onchange="handleExcelUpload(event)">
   <div id="invList" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-top:4px"></div>
-  <div id="selBar">
-    <div class="sb-top"><span id="selCount">0 selected</span><span><button onclick="selectAllShown()">Select all shown</button><button onclick="selClear()">Clear</button></span></div>
-    <div class="sb-btns">
-      <button class="btn" onclick="toggleSelectMode()">Done</button>
-      <button class="btn" onclick="printSelectedFromList('one')">🏷 1 each</button>
-      <button class="btn primary" onclick="printSelectedFromList('stock')">🏷 1 per unit</button>
-    </div>
-  </div>
 </div>
 
 <!-- SCAN VIEW -->
@@ -1098,13 +1097,13 @@
 
 <!-- RECEIVE MODAL -->
 <div class="modal-overlay" id="tagModal">
-  <div class="modal" style="max-width:560px">
+  <div class="modal tag-page">
     <button class="close-btn" onclick="hideModal('tagModal')">✕</button>
     <h2>🏷 PRICE TAGS</h2>
-    <div id="tagNote" style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin:-6px 0 12px">2 x 1 in labels · set copies for each item</div>
-    <div id="tagPreview" class="tag-preview"><canvas id="tagPreviewCanvas"></canvas></div>
+    <div id="tagNote" style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin:-6px 0 12px">2 x 1 in labels · tap items to add them</div>
     <details class="tag-setup" id="tagSetup">
-      <summary>Label setup: <span id="tagSetupSum"></span></summary>
+      <summary>Label setup and preview: <span id="tagSetupSum"></span></summary>
+      <div id="tagPreview" class="tag-preview"><canvas id="tagPreviewCanvas"></canvas></div>
       <div class="form-group" style="margin-bottom:6px"><label>Label size</label>
         <select id="tagSizeSel" onchange="tagSetupChanged()">
           <option value="2x1">2 x 1 in (price tags)</option>
@@ -1116,22 +1115,30 @@
           <option value="90">Turn 90° right</option>
           <option value="270">Turn 90° left</option>
         </select></div>
-      <div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">Prints the same way as Storage Finder: paper size = label size, scale 100%, margins None.</div>
+      <div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">Print dialog: paper size = label size, scale 100%, margins None.</div>
     </details>
-    <div class="form-group" style="margin-bottom:10px"><input id="tagSearch" placeholder="Search items…" oninput="renderTagList()"></div>
-    <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
-      <button class="btn" style="padding:6px 10px;font-size:11px" onclick="tagSetAll('everything')">All stock, whole inventory</button>
-      <button class="btn" style="padding:6px 10px;font-size:11px" onclick="tagSetAll('stock')">Copies = stock (shown)</button>
-      <button class="btn" style="padding:6px 10px;font-size:11px" onclick="tagSetAll(1)">1 each (shown)</button>
-      <button class="btn" style="padding:6px 10px;font-size:11px" onclick="tagSetAll(0)">Clear</button>
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <input id="tagSearch" placeholder="Search name, UPC or category…" oninput="renderTagList()" style="flex:1;min-width:0">
+      <select id="tagCat" onchange="renderTagList()" style="width:38%"></select>
     </div>
-    <label class="tag-skip"><input type="checkbox" id="tagSkipChk" checked onchange="tagSkip=this.checked;applyTagSkip();renderTagList()"><span>Skip tags already printed<div class="ts-sub">Only prints units without a tag, or all units if the price changed</div></span></label>
-    <div id="tagList" style="max-height:38vh;overflow-y:auto"></div>
-    <div id="tagConfirm"><div id="tagPdfBox" style="margin-bottom:12px"></div>Did the tags print OK?<div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-top:3px">Yes marks them printed so they're skipped next time</div>
+    <div class="tag-checks">
+      <label class="tag-skip"><input type="checkbox" id="tagHideChk" onchange="tagHide=this.checked;try{localStorage.setItem('lf_tagHide',tagHide?'1':'0')}catch(e){};renderTagList()"><span>Hide already printed</span></label>
+      <label class="tag-skip"><input type="checkbox" id="tagSkipChk" checked onchange="tagSkip=this.checked;applyTagSkip();renderTagList()"><span>Only untagged units<div class="ts-sub"></div></span></label>
+    </div>
+    <div class="tag-actions">
+      <button class="btn" onclick="tagSetAll('stock')">Select all shown</button>
+      <button class="btn" onclick="tagSetAll(0)">None</button>
+      <button class="btn" onclick="tagMark(true)">Mark printed</button>
+      <button class="btn" onclick="tagMark(false)">Mark not printed</button>
+    </div>
+    <div id="tagCount" class="tag-count"></div>
+    <div id="tagList"></div>
+    <div id="tagConfirm"><div id="tagPdfBox" style="margin-bottom:12px"></div>Did the tags print OK?<div class="ts-sub" style="font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-top:3px">Yes marks them printed so they show as printed and are skipped next time</div>
       <div class="tc-btns"><button class="btn" onclick="tagConfirmDone(false)">No, didn't print</button><button class="btn primary" onclick="tagConfirmDone(true)">Yes, mark printed</button></div>
     </div>
-    <div class="modal-footer" id="tagFooter">
-      <button class="btn" onclick="hideModal('tagModal')">Cancel</button>
+    <div class="modal-footer tag-footer" id="tagFooter">
+      <button class="btn" onclick="hideModal('tagModal')">Close</button>
+      <button class="btn" id="tagPdfBtn" onclick="tagPdfSelected()">PDF</button>
       <button class="btn primary" id="tagPrintBtn" onclick="printSelectedTags()">Print</button>
     </div>
   </div>
@@ -1244,7 +1251,7 @@
     <div class="sheet-divider"></div>
     <div class="sheet-item" onclick="closeMoreSheet();openReceiveModal()"><span class="si-ico">📥</span><div>Receive shipment<div class="si-sub">Scan items into stock</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openCountModal()"><span class="si-ico">🔢</span><div>Inventory count<div class="si-sub">Physical count + discrepancies</div></div></div>
-    <div class="sheet-item" onclick="closeMoreSheet();openTagModal()"><span class="si-ico">🏷</span><div>Print price tags<div class="si-sub">Pick items or all stock · set label size</div></div></div>
+    <div class="sheet-item" onclick="closeMoreSheet();openTagModal()"><span class="si-ico">🏷</span><div>Print price tags<div class="si-sub">Shows what has been printed · label size</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openReorderModal()"><span class="si-ico">🔄</span><div>Reorder list<div class="si-sub">Items running low</div></div></div>
     <div class="sheet-divider"></div>
     <div class="sheet-item" onclick="closeMoreSheet();toggleTheme()"><span class="si-ico" id="sheetThemeIco">🌙</span><div><span id="sheetThemeLabel">Light mode</span><div class="si-sub" id="sheetThemeSub">Following phone setting</div></div></div>
@@ -1278,7 +1285,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.9.5';
+const APP_VERSION = '3.10.0';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -3617,6 +3624,10 @@ function turnCanvas(cv, deg) {
 }
 
 // Draw one tag on a canvas at printer resolution: black on white, name top-left, price bottom-right
+// Small LF mark (from the Lakeview Firearms logo) printed bottom-left on every tag, solid black for thermal
+const TAG_LOGO = new Image();
+TAG_LOGO.onload = () => { try { if (document.getElementById('tagModal').classList.contains('open')) updateTagFooter(); } catch (e) {} };
+TAG_LOGO.src = 'data:image/png;base64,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';
 function drawTagCanvas(name, price, cv) {
   const { w, h } = tagDims();
   const W = Math.round(w * TAG_DPI), H = Math.round(h * TAG_DPI), pt = TAG_DPI / 72;
@@ -3627,11 +3638,18 @@ function drawTagCanvas(name, price, cv) {
   g.fillStyle = '#000'; g.textBaseline = 'alphabetic';
   const padX = Math.round(0.09 * TAG_DPI), padY = Math.round(0.07 * TAG_DPI);
   const priceTxt = tagPriceText(price);
+  // Logo bottom-left, sized to the tag height
+  // Logo height = half the height of the price digits (Arial cap height is about 0.72 of the font size)
+  const logoOk = TAG_LOGO.complete && TAG_LOGO.naturalWidth > 0;
+  const logoSize = ppt => { const lh = logoOk ? Math.round(ppt * pt * 0.72 / 2) : 0; return { lh, lw: logoOk ? Math.round(lh * TAG_LOGO.naturalWidth / TAG_LOGO.naturalHeight) : 0 }; };
+  const logoGap = logoOk ? Math.round(0.06 * TAG_DPI) : 0;
   let pricePt = h >= 1.2 ? 30 : 23;
   g.font = `800 ${pricePt * pt}px Arial, Helvetica, sans-serif`;
-  while (g.measureText(priceTxt).width > W - 2 * padX && pricePt > 12) { pricePt -= 1; g.font = `800 ${pricePt * pt}px Arial, Helvetica, sans-serif`; }
+  while (g.measureText(priceTxt).width > W - 2 * padX - logoSize(pricePt).lw - logoGap && pricePt > 12) { pricePt -= 1; g.font = `800 ${pricePt * pt}px Arial, Helvetica, sans-serif`; }
+  const { lh: logoH, lw: logoW } = logoSize(pricePt);
   const priceH = pricePt * pt * 0.78;
   if (priceTxt) g.fillText(priceTxt, W - padX - g.measureText(priceTxt).width, H - padY);
+  if (logoOk) g.drawImage(TAG_LOGO, padX, H - padY - logoH, logoW, logoH);
   // Name: largest font that fits the space above the price
   const areaH = H - 2 * padY - priceH - 0.05 * TAG_DPI, maxW = W - 2 * padX;
   const wrap = (txt, px) => {
@@ -3734,7 +3752,7 @@ function printTagFromForm() {
   printTags([{name, price, copies:1}]);
 }
 // tagReq = copies asked for; tagCopies = what will print after skipping already-printed tags
-let tagReq = {}, tagManual = new Set(), tagSkip = true, tagLastPrint = null;
+let tagReq = {}, tagManual = new Set(), tagSkip = true, tagLastPrint = null, tagHide = false;
 function taggedOnHand(i) { return (Number(i.tagPrice) > 0 && Number(i.tagPrice) === Number(i.price)) ? Math.min(i.tagQty || 0, Math.max(0, i.qty)) : 0; }
 function tagsNeeded(i) { return Math.max(0, Math.max(0, i.qty) - taggedOnHand(i)); }
 function applyTagSkip() {
@@ -3764,21 +3782,71 @@ function tagSetupChanged() {
 }
 function openTagModal(preset, note) {
   loadTagSetupUI();
+  try { tagHide = localStorage.getItem('lf_tagHide') === '1'; } catch (e) {}
+  document.getElementById('tagHideChk').checked = tagHide;
+  fillTagCats(); document.getElementById('tagCat').value = '';
   tagReq = {}; tagManual = new Set(); tagSkip = true; tagLastPrint = null;
   document.getElementById('tagSkipChk').checked = true;
   if (preset) Object.keys(preset).forEach(id => { const it = DB.items.find(i => i.id === id); if (it && Number(it.price) > 0 && preset[id] > 0) tagReq[id] = preset[id]; });
   applyTagSkip();
-  document.getElementById('tagNote').textContent = note || (tagDims().w + ' x ' + tagDims().h + ' in labels · set copies for each item');
+  document.getElementById('tagNote').textContent = note || (tagDims().w + ' x ' + tagDims().h + ' in labels · tap items to add them');
   document.getElementById('tagSearch').value = '';
   showTagConfirm(false);
   renderTagList();
   showModal('tagModal');
 }
+function tagState(i) { // 'none' never printed, 'chg' price changed, 'part' some units untagged, 'done' all tagged
+  if (!(i.tagQty > 0) || !(i.tagPrice > 0)) return 'none';
+  if (Number(i.tagPrice) !== Number(i.price)) return 'chg';
+  return tagsNeeded(i) > 0 ? 'part' : 'done';
+}
 function tagItemsShown() {
   const q = document.getElementById('tagSearch').value.trim().toLowerCase();
-  const all = DB.items.filter(i => !i.archived);
-  const list = q ? all.filter(i => (i.name + ' ' + (i.barcode||'') + ' ' + (i.category||'')).toLowerCase().includes(q)) : all;
+  const cat = document.getElementById('tagCat').value;
+  let list = DB.items.filter(i => !i.archived && Number(i.price) > 0);
+  if (cat) list = list.filter(i => (i.category || '') === cat);
+  if (q) list = list.filter(i => (i.name + ' ' + (i.barcode||'') + ' ' + (i.category||'')).toLowerCase().includes(q));
+  if (tagHide) list = list.filter(i => tagCopies[i.id] || (i.qty > 0 && tagState(i) !== 'done'));
   return list.sort((a,b) => ((tagCopies[b.id]?1:0) - (tagCopies[a.id]?1:0)) || ((tagReq[b.id]?1:0) - (tagReq[a.id]?1:0)) || a.name.localeCompare(b.name));
+}
+function tagStatHTML(i) {
+  const st = tagState(i), when = i.tagAt ? ' ' + esc(shortTagDate(i.tagAt)) : '';
+  if (st === 'none') return '<span class="np2">NOT PRINTED</span>';
+  if (st === 'chg') return `<span class="chg">PRICE CHANGED</span> printed at ${esc(tagPriceText(i.tagPrice))}${when}`;
+  if (st === 'part') return `<span class="part">${taggedOnHand(i)} of ${i.qty} tagged</span> · printed${when}`;
+  return `<span class="ok">✓ printed${when}</span>`;
+}
+function shortTagDate(ymd) { const d = new Date(ymd + 'T12:00:00'); return isNaN(d) ? ymd : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+function tagToggle(id) {
+  const it = DB.items.find(i => i.id === id); if (!it) return;
+  tagManual.add(id);
+  if (tagCopies[id]) { delete tagCopies[id]; delete tagReq[id]; }
+  else { const c = (tagSkip && tagsNeeded(it) > 0) ? tagsNeeded(it) : 1; tagCopies[id] = c; tagReq[id] = c; }
+  renderTagList();
+}
+function fillTagCats() {
+  const sel = document.getElementById('tagCat'), cur = sel.value;
+  const cats = [...new Set(DB.items.filter(i => !i.archived && Number(i.price) > 0).map(i => i.category || '').filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">All categories</option>' + cats.map(c => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join('');
+}
+function tagMark(printed) {
+  const ids = Object.keys(tagCopies);
+  if (!ids.length) { toast('Tap items to select them first', 'error'); return; }
+  const items = DB.items, today = new Date().toISOString().slice(0,10);
+  ids.forEach(id => { const it = items.find(i => i.id === id); if (!it) return;
+    if (printed) { it.tagQty = Math.max(0, it.qty); it.tagPrice = Number(it.price); it.tagAt = today; }
+    else { it.tagQty = 0; it.tagPrice = 0; it.tagAt = ''; } });
+  DB.items = items;
+  tagReq = {}; tagCopies = {}; tagManual = new Set();
+  renderTagList();
+  toast(ids.length + (printed ? ' marked printed' : ' marked not printed'), 'success');
+}
+function tagPdfSelected() {
+  const list = Object.keys(tagCopies).map(id => { const i = DB.items.find(x => x.id === id); return i ? {id, name:i.name, price:i.price, copies:tagCopies[id]} : null; }).filter(Boolean);
+  if (!list.length) return;
+  tagLastPrint = list; tagLastList = list;
+  makeTagPdf(list);
+  showTagPdfBox(); showTagConfirm(true);
 }
 function tagStatusHTML(i) {
   if (!(i.tagQty > 0) || !(i.tagPrice > 0)) return '';
@@ -3790,24 +3858,27 @@ function renderTagList() {
   let skippedTags = 0;
   Object.keys(tagReq).forEach(id => { skippedTags += Math.max(0, tagReq[id] - (tagCopies[id] || 0)); });
   document.getElementById('tagList').innerHTML = items.map(i => {
-    const priced = Number(i.price) > 0, c = tagCopies[i.id] || 0;
-    const allDone = tagSkip && tagReq[i.id] && !c;
-    return `<div class="tag-row${c ? ' on' : ''}">
+    const c = tagCopies[i.id] || 0;
+    return `<div class="tag-row${c ? ' on' : ''}" onclick="if(!event.target.closest('.cart-qty-ctrl,.tr-reset'))tagToggle('${i.id}')">
+      <div class="inv-check" style="${c ? 'background:var(--brand);border-color:var(--brand)' : ''}">${c ? '✓' : ''}</div>
       <div style="flex:1;min-width:0">
         <div class="tr-name">${esc(i.name)}</div>
-        <div class="tr-sub">${priced ? esc(tagPriceText(i.price)) : '<span class="np">no sell price</span>'} · stock ${i.qty}${tagStatusHTML(i)}${allDone ? ' · <span class="tg">all tagged, skipped</span>' : ''}</div>
+        <div class="tr-sub">${esc(tagPriceText(i.price))} · stock ${i.qty}${i.category ? ' · ' + esc(i.category) : ''}</div>
+        <div class="tr-stat">${tagStatHTML(i)}${tagState(i) !== 'none' ? ` <button class="tr-reset" onclick="resetItemTags('${i.id}')">reset</button>` : ''}</div>
       </div>
-      ${priced ? `<div class="cart-qty-ctrl">
+      <div class="cart-qty-ctrl">
         <button class="cart-qty-btn" onclick="tagAdjust('${i.id}',-1)">−</button>
         <div class="cart-qty-num">${c}</div>
         <button class="cart-qty-btn" onclick="tagAdjust('${i.id}',1)">+</button>
-      </div>` : ''}
+      </div>
     </div>`;
-  }).join('') || '<div style="text-align:center;padding:20px;color:var(--muted);font-family:var(--font-mono);font-size:12px">No items found</div>';
+  }).join('') || '<div style="text-align:center;padding:20px;color:var(--muted);font-family:var(--font-mono);font-size:12px">' + (tagHide ? 'Everything shown is already printed. Untick "Hide already printed" to see it.' : 'No items found') + '</div>';
+  const all = DB.items.filter(i => !i.archived && Number(i.price) > 0);
+  const done = all.filter(i => tagState(i) === 'done').length, chg = all.filter(i => tagState(i) === 'chg').length;
+  const noPrice = DB.items.filter(i => !i.archived && !(Number(i.price) > 0)).length;
+  document.getElementById('tagCount').textContent = `Showing ${items.length} of ${all.length} · ${done} printed, ${all.length - done} need tags` + (chg ? ` (${chg} price changed)` : '') + (noPrice ? ` · ${noPrice} with no price hidden` : '');
   const sub = document.querySelector('#tagSkipChk + span .ts-sub');
-  if (sub) sub.textContent = tagSkip
-    ? (skippedTags ? `Skipping ${skippedTags} tag${skippedTags!==1?'s':''} already printed` : 'Only prints units without a tag, or all units if the price changed')
-    : 'Off for this print: prints every copy you set';
+  if (sub) sub.textContent = tagSkip ? (skippedTags ? `skipping ${skippedTags} already printed` : '') : 'off: prints every copy';
   updateTagFooter();
 }
 function tagAdjust(id, d) {
@@ -3830,6 +3901,7 @@ function updateTagFooter() {
   const btn = document.getElementById('tagPrintBtn');
   btn.textContent = total ? `Print ${total} tag${total !== 1 ? 's' : ''}` : (Object.keys(tagReq).length && tagSkip ? 'All already printed' : 'Print');
   btn.disabled = !total; btn.style.opacity = total ? '1' : '0.5';
+  const pb = document.getElementById('tagPdfBtn'); if (pb) { pb.disabled = !total; pb.style.opacity = total ? '1' : '0.5'; }
   const first = DB.items.find(i => i.id === ids[0]) || tagItemsShown().find(i => Number(i.price) > 0);
   const pv = document.getElementById('tagPreviewCanvas');
   if (first) { drawTagCanvas(first.name, first.price, pv); pv.style.width = tagDims().w + 'in'; document.getElementById('tagPreview').style.display = ''; }
