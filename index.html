@@ -325,6 +325,7 @@
   .sale-method { font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: 1px; padding: 3px 8px; border-radius: 4px; white-space: nowrap; }
   .sale-method.cash { background: rgba(61,220,132,0.15); color: var(--green); border: 1px solid rgba(61,220,132,0.3); }
   .sale-method.venmo { background: rgba(106,155,220,0.15); color: var(--blue); border: 1px solid rgba(106,155,220,0.3); }
+  .sale-method.website { background: rgba(128,128,128,0.15); color: var(--muted); border: 1px solid rgba(128,128,128,0.4); }
   .sale-info { flex: 1; min-width: 0; }
   .sale-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sale-meta { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-top: 3px; }
@@ -337,6 +338,7 @@
   .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .bar-col .bar { width: 100%; background: var(--brand); border-radius: 3px 3px 0 0; min-height: 2px; transition: height 0.3s; }
   .bar-col .bar.venmo-bar { background: var(--blue); }
+  .bar-col .bar.web-bar { background: var(--grey); }
   .bar-col .bar-label { font-family: var(--font-mono); font-size: 9px; color: var(--muted); text-align: center; }
   .bar-col .bar-val { font-family: var(--font-mono); font-size: 9px; color: var(--text); }
   .date-filter { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
@@ -878,8 +880,10 @@
     <!-- Totals -->
     <div class="cart-total-bar" id="cartTotalBar" style="display:none">
       <div class="cart-total-line"><span>Items</span><span id="cartItemCount">0</span></div>
-      <div class="cart-total-line"><span>Revenue</span><span id="cartRevTotal">$0.00</span></div>
-      <div class="cart-total-line"><span>Est. Cost</span><span id="cartCostTotal">$0.00</span></div>
+      <div class="cart-total-line"><span>Subtotal</span><span id="cartRevTotal">$0.00</span></div>
+      <div class="cart-total-line"><span id="cartTaxLbl">Sales tax 8%</span><span id="cartTaxTotal">$0.00</span></div>
+      <div class="cart-total-line" id="cartFeeLine" style="display:none"><span>Website fee 5%</span><span id="cartFeeTotal">$0.00</span></div>
+      <div class="cart-total-line" style="opacity:0.7"><span>Est. Cost</span><span id="cartCostTotal">$0.00</span></div>
       <div class="cart-total-line grand"><span>TOTAL</span><span id="cartGrandTotal">$0.00</span></div>
     </div>
 
@@ -887,7 +891,7 @@
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
       <div class="form-group" style="margin-bottom:0">
         <label>Payment Method</label>
-        <select id="cartMethod"><option value="cash">Cash</option><option value="venmo">Venmo</option></select>
+        <select id="cartMethod" onchange="updateCartTotals()"><option value="cash">Cash</option><option value="venmo">Venmo</option><option value="website">Website (+5%)</option></select>
       </div>
       <div class="form-group" style="margin-bottom:0">
         <label>Date</label>
@@ -1004,9 +1008,10 @@
     </div>
     <div class="form-group">
       <label>Payment Method</label>
-      <select id="saleMethod">
+      <select id="saleMethod" onchange="calcSaleProfit()">
         <option value="cash">Cash</option>
         <option value="venmo">Venmo</option>
+        <option value="website">Website (+5%)</option>
       </select>
     </div>
     <div class="form-group">
@@ -1047,6 +1052,15 @@
       </div>
       <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:12px;font-weight:700;border-top:1px solid var(--border);padding-top:6px">
         <span style="color:var(--muted)">Profit</span><span id="prevProfit" style="color:var(--accent)"></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;margin-top:10px">
+        <span style="color:var(--muted)" id="prevTaxLbl">Sales tax 8%</span><span id="prevTax"></span>
+      </div>
+      <div id="prevFeeLine" style="display:none;justify-content:space-between;font-family:var(--font-mono);font-size:11px;margin-top:6px">
+        <span style="color:var(--muted)">Website fee 5%</span><span id="prevFee"></span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:13px;font-weight:700;border-top:1px solid var(--border);padding-top:6px;margin-top:6px">
+        <span>Customer pays</span><span id="prevTotal" style="color:var(--green)"></span>
       </div>
     </div>
     <div class="modal-footer">
@@ -1307,7 +1321,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.11.1';
+const APP_VERSION = '3.12.0';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -2782,6 +2796,7 @@ function toggleOutOfState() {
   document.getElementById('saleOutOfState').value = val ? '0' : '1';
   document.getElementById('oosToggle').style.background = val ? 'var(--border)' : 'var(--blue)';
   document.getElementById('oosThumb').style.left = val ? '2px' : '18px';
+  calcSaleProfit();
 }
 
 let saleScannerInstance = null;
@@ -2936,6 +2951,13 @@ function calcSaleProfit() {
   document.getElementById('prevCost').textContent = '-$' + cost.toFixed(2);
   document.getElementById('prevProfit').textContent = (profit >= 0 ? '+' : '') + '$' + profit.toFixed(2);
   document.getElementById('prevProfit').style.color = profit >= 0 ? 'var(--green)' : 'var(--red)';
+  const oos = document.getElementById('saleOutOfState').value === '1', method = document.getElementById('saleMethod').value;
+  const ch = calcCharges(revenue, oos, method);
+  document.getElementById('prevTaxLbl').textContent = oos ? 'Sales tax (out of state)' : 'Sales tax 8%';
+  document.getElementById('prevTax').textContent = '$' + ch.tax.toFixed(2);
+  document.getElementById('prevFeeLine').style.display = method === 'website' ? 'flex' : 'none';
+  document.getElementById('prevFee').textContent = '$' + ch.fee.toFixed(2);
+  document.getElementById('prevTotal').textContent = '$' + ch.total.toFixed(2);
   document.getElementById('saleProfitPreview').style.display = 'block';
 }
 
@@ -2956,6 +2978,7 @@ function confirmSale() {
   const idx = items.findIndex(i => i.id === id);
   if (idx === -1) { toast('Item not found', 'error'); return; }
   if (items[idx].qty < qty) { toast('Not enough stock (have ' + items[idx].qty + ')', 'error'); return; }
+  const saleCh = calcCharges(qty * priceEach, outOfState, method);
   // Deduct inventory
   items[idx].qty -= qty;
   DB.items = items;
@@ -2970,6 +2993,8 @@ function confirmSale() {
     revenue: qty * priceEach,
     cost: qty * (items[idx].cost || 0),
     profit: (qty * priceEach) - (qty * (items[idx].cost || 0)),
+    tax: saleCh.tax,
+    webFee: saleCh.fee,
     method,
     date: date || new Date().toISOString().slice(0,10),
     notes,
@@ -2981,7 +3006,7 @@ function confirmSale() {
   addLog(items[idx], 'out', qty);
   renderTable(); renderStats();
   closeSaleModal();
-  toast('Sale recorded — inventory updated', 'success');
+  toast('Sale recorded — collect $' + saleCh.total.toFixed(2), 'success');
   if (document.getElementById('salesView').classList.contains('active')) renderSalesView();
 }
 
@@ -3036,7 +3061,9 @@ function renderSalesView() {
     <div class="stat-card"><div class="label">Profit</div><div class="value ${profit>=0?'green':'red'}">$${profit.toFixed(0)}</div></div>
     <div class="stat-card"><div class="label">Margin</div><div class="value">${margin.toFixed(1)}%</div></div>
     <div class="stat-card"><div class="label">Transactions</div><div class="value">${sales.length}</div></div>
-    <div class="stat-card"><div class="label">Out-of-State</div><div class="value blue">$${oosRevenue.toFixed(0)}</div></div>`;
+    <div class="stat-card"><div class="label">Out-of-State</div><div class="value blue">$${oosRevenue.toFixed(0)}</div></div>
+    <div class="stat-card"><div class="label">Sales Tax Collected</div><div class="value">$${sales.reduce((s,x)=>s+(x.tax||0),0).toFixed(2)}</div></div>
+    <div class="stat-card"><div class="label">Website Fees</div><div class="value">$${sales.reduce((s,x)=>s+(x.webFee||0),0).toFixed(2)}</div></div>`;
 
   // Monthly bar chart (last 6 months)
   const months = [];
@@ -3045,7 +3072,7 @@ function renderSalesView() {
     const key = d.toISOString().slice(0,7);
     const label = d.toLocaleString('default',{month:'short'});
     const ms = SDB.sales.filter(s => s.date.startsWith(key));
-    months.push({ key, label, rev: ms.reduce((s,x)=>s+x.revenue,0), cash: ms.filter(s=>s.method==='cash').reduce((s,x)=>s+x.revenue,0), venmo: ms.filter(s=>s.method==='venmo').reduce((s,x)=>s+x.revenue,0) });
+    months.push({ key, label, rev: ms.reduce((s,x)=>s+x.revenue,0), cash: ms.filter(s=>s.method==='cash').reduce((s,x)=>s+x.revenue,0), venmo: ms.filter(s=>s.method==='venmo').reduce((s,x)=>s+x.revenue,0), web: ms.filter(s=>s.method==='website').reduce((s,x)=>s+x.revenue,0) });
   }
   const maxRev = Math.max(...months.map(m=>m.rev), 1);
   document.getElementById('monthlyChart').innerHTML = months.map(m => `
@@ -3053,6 +3080,7 @@ function renderSalesView() {
       <div class="bar-val" style="font-size:9px">${m.rev>0?'$'+Math.round(m.rev):''}</div>
       <div style="flex:1;width:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:1px">
         <div class="bar" style="height:${(m.cash/maxRev*100)}%"></div>
+        <div class="bar web-bar" style="height:${(m.web/maxRev*100)}%"></div>
         <div class="bar venmo-bar" style="height:${(m.venmo/maxRev*100)}%"></div>
       </div>
       <div class="bar-label">${m.label}</div>
@@ -3060,6 +3088,7 @@ function renderSalesView() {
     `<div style="display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding-bottom:18px;padding-left:6px">
       <div style="display:flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:9px;color:var(--accent)"><div style="width:10px;height:10px;background:var(--brand);border-radius:2px"></div>Cash</div>
       <div style="display:flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:9px;color:var(--blue)"><div style="width:10px;height:10px;background:var(--blue);border-radius:2px"></div>Venmo</div>
+      <div style="display:flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:9px;color:var(--muted)"><div style="width:10px;height:10px;background:var(--grey);border-radius:2px"></div>Website</div>
     </div>`;
 
   // Payment split
@@ -3123,10 +3152,10 @@ function renderSalesView() {
   document.getElementById('salesList').innerHTML = sales.length ? sales.map(s => {
     const profit = s.profit || 0;
     return `<div class="sale-row">
-      <span class="sale-method ${s.method}">${s.method==='venmo'?'VENMO':'CASH'}</span>
+      <span class="sale-method ${s.method}">${methodLabel(s.method)}</span>
       <div class="sale-info">
         <div class="sale-name">${esc(s.itemName)}</div>
-        <div class="sale-meta">${s.date} · qty ${s.qty} @ $${s.priceEach.toFixed(2)}${s.outOfState?' · <span style="color:var(--blue);font-weight:700">OUT-OF-STATE</span>':''}${s.friendSale?' · <span style="color:var(--accent);font-weight:700">FRIEND/FAMILY</span>':''}${s.notes?' · '+esc(s.notes):''}</div>
+        <div class="sale-meta">${s.date} · qty ${s.qty} @ $${s.priceEach.toFixed(2)}${s.outOfState?' · <span style="color:var(--blue);font-weight:700">OUT-OF-STATE</span>':''}${s.friendSale?' · <span style="color:var(--accent);font-weight:700">FRIEND/FAMILY</span>':''}${(s.tax||s.webFee)?' · +$'+((s.tax||0)+(s.webFee||0)).toFixed(2)+(s.tax?' tax':'')+(s.webFee?(s.tax?' & fee':' fee'):''):''}${s.notes?' · '+esc(s.notes):''}</div>
       </div>
       <div class="sale-amounts">
         <div class="sale-revenue">$${s.revenue.toFixed(2)}</div>
@@ -3146,13 +3175,36 @@ function deleteSale(id) {
 
 function exportSalesCSV() {
   const sales = getFilteredSales();
-  const rows = [['Date','Item','Qty','Price Each','Revenue','Cost','Profit','Method','Out-of-State','Friend/Family','Notes']];
-  sales.forEach(s => rows.push([s.date, s.itemName, s.qty, s.priceEach.toFixed(2), s.revenue.toFixed(2), (s.cost||0).toFixed(2), (s.profit||0).toFixed(2), s.method, s.outOfState?'Yes':'No', s.friendSale?'Yes':'No', s.notes||'']));
+  const rows = [['Date','Item','Qty','Price Each','Revenue','Cost','Profit','Sales Tax','Website Fee','Customer Paid','Method','Out-of-State','Friend/Family','Notes']];
+  sales.forEach(s => rows.push([s.date, s.itemName, s.qty, s.priceEach.toFixed(2), s.revenue.toFixed(2), (s.cost||0).toFixed(2), (s.profit||0).toFixed(2), (s.tax||0).toFixed(2), (s.webFee||0).toFixed(2), (s.revenue+(s.tax||0)+(s.webFee||0)).toFixed(2), s.method, s.outOfState?'Yes':'No', s.friendSale?'Yes':'No', s.notes||'']));
   const csv = rows.map(r => r.map(c => '"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a = document.createElement('a'); a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
   a.download = 'lakeview-sales-' + new Date().toISOString().slice(0,10) + '.csv'; a.click();
   toast('Sales CSV exported', 'success');
 }
+
+// ─── SALES TAX + WEBSITE FEE ─────────────────────────────────────────────────
+// 8% NY sales tax unless Out-of-State. Website payments add 5% on the total after tax.
+// Revenue and profit stay the item prices; tax and fee are saved separately on each sale.
+const SALES_TAX_RATE = 0.08, WEBSITE_FEE_RATE = 0.05;
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+function calcCharges(subtotal, outOfState, method) {
+  const tax = outOfState ? 0 : r2(subtotal * SALES_TAX_RATE);
+  const fee = method === 'website' ? r2((subtotal + tax) * WEBSITE_FEE_RATE) : 0;
+  return { tax, fee, total: r2(subtotal + tax + fee) };
+}
+// Split a cart's tax and fee across its lines so the cents add up exactly
+function splitCharges(lines, ch) {
+  const sub = lines.reduce((s, l) => s + l.rev, 0) || 1;
+  let tLeft = ch.tax, fLeft = ch.fee;
+  return lines.map((l, k) => {
+    const last = k === lines.length - 1;
+    const t = last ? tLeft : r2(ch.tax * l.rev / sub), f = last ? fLeft : r2(ch.fee * l.rev / sub);
+    tLeft = r2(tLeft - t); fLeft = r2(fLeft - f);
+    return { tax: t, fee: f };
+  });
+}
+function methodLabel(m) { return m === 'venmo' ? 'VENMO' : m === 'website' ? 'WEBSITE' : 'CASH'; }
 
 // ─── CART ─────────────────────────────────────────────────────────────────────
 let cart = []; // [{itemId, name, barcode, qty, priceEach, cost}]
@@ -3332,9 +3384,15 @@ function updateCartTotals() {
   const cost = cart.reduce((s,c) => s + c.qty * c.cost, 0);
   const count = cart.reduce((s,c) => s + c.qty, 0);
   document.getElementById('cartItemCount').textContent = count + ' item' + (count!==1?'s':'');
+  const oos = document.getElementById('cartOos').value === '1', method = document.getElementById('cartMethod').value;
+  const ch = calcCharges(rev, oos, method);
   document.getElementById('cartRevTotal').textContent = '$' + rev.toFixed(2);
+  document.getElementById('cartTaxLbl').textContent = oos ? 'Sales tax (out of state)' : 'Sales tax 8%';
+  document.getElementById('cartTaxTotal').textContent = oos ? '$0.00' : '$' + ch.tax.toFixed(2);
+  document.getElementById('cartFeeLine').style.display = method === 'website' ? 'flex' : 'none';
+  document.getElementById('cartFeeTotal').textContent = '$' + ch.fee.toFixed(2);
   document.getElementById('cartCostTotal').textContent = '$' + cost.toFixed(2);
-  document.getElementById('cartGrandTotal').textContent = '$' + rev.toFixed(2);
+  document.getElementById('cartGrandTotal').textContent = '$' + ch.total.toFixed(2);
 }
 
 function checkoutCart() {
@@ -3359,8 +3417,12 @@ function checkoutCart() {
   }
   if (!allOk) return;
 
+  // Tax and fee for the whole cart, split across the lines
+  const cartSub = cart.reduce((s,c) => s + c.qty * c.priceEach, 0);
+  const charges = calcCharges(cartSub, outOfState, method);
+  const shares = splitCharges(cart.map(c => ({ rev: c.qty * c.priceEach })), charges);
   // Deduct inventory and record each line
-  for (const c of cart) {
+  for (const [ci, c] of cart.entries()) {
     const idx = items.findIndex(i => i.id === c.itemId);
     items[idx].qty -= c.qty;
     const revenue = c.qty * c.priceEach;
@@ -3375,6 +3437,8 @@ function checkoutCart() {
       revenue,
       cost,
       profit: revenue - cost,
+      tax: shares[ci].tax,
+      webFee: shares[ci].fee,
       method,
       date: date || new Date().toISOString().slice(0,10),
       notes: notes + (notes ? ' [cart]' : '[cart]'),
@@ -3389,8 +3453,7 @@ function checkoutCart() {
   SDB.sales = sales;
   renderTable(); renderStats();
   closeCartModal();
-  const total = cart.reduce((s,c) => s + c.qty * c.priceEach, 0);
-  toast('Cart checked out — $' + total.toFixed(2) + ' · ' + cart.length + ' items', 'success');
+  toast('Cart checked out — collect $' + charges.total.toFixed(2) + ' · ' + cart.length + ' items', 'success');
   if (document.getElementById('salesView').classList.contains('active')) renderSalesView();
 }
 
@@ -3400,6 +3463,7 @@ function toggleCartOos() {
   document.getElementById('cartOos').value = val ? '0' : '1';
   document.getElementById('cartOosToggle').style.background = val ? 'var(--border)' : 'var(--blue)';
   document.getElementById('cartOosThumb').style.left = val ? '2px' : '16px';
+  if (cart.length) updateCartTotals();
 }
 function toggleCartFriend() {
   const val = document.getElementById('cartFriend').value === '1';
@@ -4410,8 +4474,8 @@ function exportExcel() {
   XLSX.utils.book_append_sheet(wb, invWs, 'Inventory');
 
   // --- Sales sheet ---
-  const salesHeader = ['ID','Date','Item','Item ID','Qty','Price Each','Revenue','Cost','Profit','Method','Out-of-State','Friend/Family','Notes'];
-  const salesRows = (SDB.sales||[]).map(s => [s.id, s.date||'', s.itemName||'', s.itemId||'', s.qty||0, s.priceEach||0, s.revenue||0, s.cost||0, s.profit||0, s.method||'', s.outOfState?'Yes':'', s.friendSale?'Yes':'', s.notes||'']);
+  const salesHeader = ['ID','Date','Item','Item ID','Qty','Price Each','Revenue','Cost','Profit','Method','Out-of-State','Friend/Family','Notes','Sales Tax','Website Fee'];
+  const salesRows = (SDB.sales||[]).map(s => [s.id, s.date||'', s.itemName||'', s.itemId||'', s.qty||0, s.priceEach||0, s.revenue||0, s.cost||0, s.profit||0, s.method||'', s.outOfState?'Yes':'', s.friendSale?'Yes':'', s.notes||'', s.tax||0, s.webFee||0]);
   const salesWs = XLSX.utils.aoa_to_sheet([salesHeader, ...salesRows]);
   salesWs['!cols'] = [{wch:24},{wch:12},{wch:30},{wch:22},{wch:6},{wch:10},{wch:10},{wch:9},{wch:9},{wch:8},{wch:12},{wch:13},{wch:24}];
   XLSX.utils.book_append_sheet(wb, salesWs, 'Sales');
@@ -4539,6 +4603,8 @@ function handleExcelUpload(event) {
           friendSale: String(row['Friend/Family']||'').toLowerCase().startsWith('y'),
           notes: String(row['Notes']||'').trim()
         };
+        if ('Sales Tax' in row) rec.tax = Number(String(row['Sales Tax']).replace(/[^0-9.\-]/g,''))||0;
+        if ('Website Fee' in row) rec.webFee = Number(String(row['Website Fee']).replace(/[^0-9.\-]/g,''))||0;
         if (id && salesById[id]) { Object.assign(salesById[id], rec, {id}); salesUpdated++; }
         else { rec.id = 'sale_' + Date.now() + '_' + Math.random().toString(36).slice(2); newSales.push(rec); salesAdded++; }
       });
