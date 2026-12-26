@@ -1406,7 +1406,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.14.2';
+const APP_VERSION = '3.14.3';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -4224,7 +4224,7 @@ function money2(v) { return '$' + money2n(v); }
 function tagPriceText(p) {
   const n = Number(p) || 0;
   if (!n) return '';
-  return '$' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}));
+  return '$' + n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
 }
 // Same as Storage Finder printLabels(): new window, one PNG per page at the label size, then print
 let tagLastList = null;
