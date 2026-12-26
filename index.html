@@ -519,7 +519,7 @@
   .inv-qty.out { color: var(--red); }
   .inv-qty-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
   .inv-row-actions { display: flex; gap: 4px; margin-left: 4px; }
-  .inv-price-wrap { text-align: right; flex-shrink: 0; width: 76px; }
+  .inv-price-wrap { text-align: right; flex-shrink: 0; width: 92px; }
   .inv-price { font-family: var(--font-mono); font-weight: 700; font-size: 14px; line-height: 20px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .inv-price.none { color: var(--muted); }
   .inv-tools { display: flex; gap: 8px; margin: 0 2px 8px; }
@@ -1406,7 +1406,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.14.0';
+const APP_VERSION = '3.14.2';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -1445,7 +1445,7 @@ const DB = {
         tagPrice: Number(i.tagPrice) || 0,
         tagAt: String(i.tagAt || ''),
         priceHist: Array.isArray(i.priceHist) ? i.priceHist.slice(-60) : []
-      }));
+      })).map((i, _, all) => { i.category = canonCat(i.category, all); return i; });
     } catch { return []; }
   },
   set items(v) { localStorage.setItem('lf_items', JSON.stringify(v)); scheduleSyncSave(); },
@@ -1608,7 +1608,7 @@ function renderSummary() {
   const val = active.reduce((s,i) => s + i.qty * (i.cost||0), 0);
   document.getElementById('sumInvGrid').innerHTML = `
     <div class="sum-card link" onclick="goInventory('')"><div class="sc-label">Total SKUs</div><div class="sc-value">${active.length}</div><div class="sc-go">View inventory →</div></div>
-    <div class="sum-card link" onclick="goInventory('value')"><div class="sc-label">Inventory Value</div><div class="sc-value green">$${val.toFixed(0)}</div><div class="sc-go">By value →</div></div>
+    <div class="sum-card link" onclick="goInventory('value')"><div class="sc-label">Inventory Value</div><div class="sc-value green">$${money2n(val)}</div><div class="sc-go">By value →</div></div>
     <div class="sum-card link" onclick="goInventory('low')"><div class="sc-label">Low Stock</div><div class="sc-value ${low.length?'warn':''}">${low.length}</div><div class="sc-go">View low stock →</div></div>
     <div class="sum-card link" onclick="goInventory('out')"><div class="sc-label">Out of Stock</div><div class="sc-value ${out.length?'red':''}">${out.length}</div><div class="sc-go">View out of stock →</div></div>`;
 
@@ -1619,8 +1619,8 @@ function renderSummary() {
   const rev = sales.reduce((s,x) => s + (x.revenue||0), 0);
   const profit = sales.reduce((s,x) => s + (x.profit||0), 0);
   document.getElementById('sumSalesGrid').innerHTML = `
-    <div class="sum-card link" onclick="goSales()"><div class="sc-label">Revenue</div><div class="sc-value green">$${rev.toFixed(0)}</div><div class="sc-go">View sales →</div></div>
-    <div class="sum-card link" onclick="goSales()"><div class="sc-label">Profit</div><div class="sc-value ${profit>=0?'green':'red'}">$${profit.toFixed(0)}</div><div class="sc-go">View sales →</div></div>
+    <div class="sum-card link" onclick="goSales()"><div class="sc-label">Revenue</div><div class="sc-value green">$${money2n(rev)}</div><div class="sc-go">View sales →</div></div>
+    <div class="sum-card link" onclick="goSales()"><div class="sc-label">Profit</div><div class="sc-value ${profit>=0?'green':'red'}">$${money2n(profit)}</div><div class="sc-go">View sales →</div></div>
     <div class="sum-card link" onclick="goSales()"><div class="sc-label">Transactions</div><div class="sc-value blue">${sales.length}</div><div class="sc-go">View sales →</div></div>
     <div class="sum-card link" onclick="goSales()"><div class="sc-label">Units Sold</div><div class="sc-value">${sales.reduce((s,x)=>s+(x.qty||0),0)}</div><div class="sc-go">View sales →</div></div>`;
 
@@ -1717,7 +1717,7 @@ function renderStats() {
     <div class="stat-card"><div class="label">Total SKUs</div><div class="value">${items.length}</div></div>
     <div class="stat-card"><div class="label">Low Stock</div><div class="value ${low?'warn':''}">${low}</div></div>
     <div class="stat-card"><div class="label">Out of Stock</div><div class="value ${out?'red':''}">${out}</div></div>
-    <div class="stat-card"><div class="label">Inventory Value</div><div class="value green">$${val.toFixed(0)}</div></div>`;
+    <div class="stat-card"><div class="label">Inventory Value</div><div class="value green">$${money2n(val)}</div></div>`;
 }
 
 // ─── TABLE ────────────────────────────────────────────────────────────────────
@@ -1761,6 +1761,7 @@ function renderTable() {
     (i.barcode||'').toLowerCase().includes(q) ||
     (i.category||'').toLowerCase().includes(q))
   );
+  if (activeChipCat !== 'all') items = items.filter(i => (i.category || '').toLowerCase() === activeChipCat.toLowerCase());
   if (invFilter === 'low') items = items.filter(i => i.qty > 0 && isLowItem(i));
   else if (invFilter === 'out') items = items.filter(i => i.qty === 0 && alertsOn(i));
   else if (invFilter === 'value') items = items.filter(i => i.qty > 0);
@@ -1798,7 +1799,7 @@ function renderTable() {
       const header = `<div onclick="toggleCatCollapse('${esc(cat).replace(/'/g,"\\'")}')" style="cursor:pointer;background:var(--surface2);padding:10px 14px;border-top:2px solid var(--accent);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <span style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">${collapsed?'▶':'▼'}</span>
         <strong style="font-family:var(--font-display);font-size:15px;letter-spacing:1.5px;color:var(--accent)">${esc(cat.toUpperCase())}</strong>
-        <span style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">${rows.length} · ${totalQty}u · $${totalVal.toFixed(0)}${lowCount?` · <span style="color:var(--red)">${lowCount} low</span>`:''}</span>
+        <span style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">${rows.length} · ${totalQty}u · $${money2n(totalVal)}${lowCount?` · <span style="color:var(--red)">${lowCount} low</span>`:''}</span>
       </div>`;
       return header + (collapsed ? '' : rows.map(item => itemRowHTML(item)).join(''));
     }).join('');
@@ -1812,16 +1813,32 @@ function renderTable() {
 
 // Active category chip filter
 let activeChipCat = 'all';
+// Categories that differ only by capital letters ("mags" / "Mags") are one category.
+// The spelling kept: one with a capital letter, then the most used.
+let _catCanon = null, _catCanonSrc = null;
+function canonCat(cat, all) {
+  cat = String(cat || '').trim(); if (!cat) return '';
+  if (_catCanonSrc !== all) {
+    const groups = {};
+    all.forEach(x => { const c = String(x.category || '').trim(); if (!c) return; const k = c.toLowerCase(); (groups[k] = groups[k] || {})[c] = ((groups[k] || {})[c] || 0) + 1; });
+    _catCanon = {};
+    Object.entries(groups).forEach(([k, v]) => {
+      _catCanon[k] = Object.keys(v).sort((a, b) => (/[A-Z]/.test(b) - /[A-Z]/.test(a)) || (v[b] - v[a]) || a.localeCompare(b))[0];
+    });
+    _catCanonSrc = all;
+  }
+  return _catCanon[cat.toLowerCase()] || cat;
+}
 function renderCatChips() {
   const el = document.getElementById('catChips');
   if (!el) return;
   const cats = [...new Set(DB.items.filter(i => !!i.archived === showArchived && i.category).map(i => i.category))].sort();
-  const chip = (key, label) => `<div class="cat-chip ${activeChipCat===key?'active':''}" onclick="setChipCat('${esc(key).replace(/'/g,"\\'")}')">${esc(label)}</div>`;
+  const chip = (key, label) => `<div class="cat-chip ${activeChipCat.toLowerCase()===key.toLowerCase()?'active':''}" onclick="setChipCat('${esc(key).replace(/'/g,"\\'")}')">${esc(label)}</div>`;
   el.innerHTML = chip('all','All') + cats.map(ca => chip(ca, ca)).join('');
 }
 function setChipCat(cat) {
   activeChipCat = cat;
-  document.getElementById('searchBox').value = (cat === 'all') ? '' : cat;
+  document.getElementById('searchBox').value = '';
   renderTable();
 }
 
@@ -1906,7 +1923,7 @@ function printSelectedFromList(mode) {
   openTagModal(preset, (mode === 'stock' ? 'One tag per unit in stock' : 'One tag each') + ' for ' + items.length + ' selected' + (skipped ? ' · ' + skipped + ' skipped, no price' : ''));
 }
 function tagsForShown() {
-  const q = (document.getElementById('searchBox').value || '').trim();
+  const q = (document.getElementById('searchBox').value || '').trim() || (activeChipCat !== 'all' ? activeChipCat : '');
   const items = lastShownItems.filter(i => !i.archived);
   if (!q) { openTagModal(null, 'Pick items, or filter the list by a category first'); return; }
   openTagModal(presetFor(items, 'one'), 'Showing "' + q + '": 1 each · tap Copies = stock for 1 per unit');
@@ -1933,7 +1950,7 @@ function itemRowHTML(item) {
       <div class="inv-sub">${(!item.archived && !alerts)?'<span class="noalert-tag">NO ALERT</span> ':''}${esc(sub || '—')}</div>
     </div>
     <div class="inv-price-wrap">
-      <div class="inv-price${priced?'':' none'}">${priced?esc(tagPriceText(item.price)):'—'}</div>
+      <div class="inv-price${priced?'':' none'}">${priced?esc(money2(item.price)):'—'}</div>
       <div class="inv-qty-lbl">price</div>
     </div>
     <div class="inv-qty-wrap">
@@ -3331,12 +3348,12 @@ function renderSalesView() {
   const webTotal = sales.filter(s=>s.method==='website').reduce((s,x)=>s+x.revenue,0);
   const oosRevenue = sales.filter(s=>s.outOfState).reduce((s,x)=>s+x.revenue,0);
   document.getElementById('salesStatsRow').innerHTML = `
-    <div class="stat-card"><div class="label">Revenue</div><div class="value green">$${revenue.toFixed(0)}</div></div>
-    <div class="stat-card"><div class="label">Cost of Goods</div><div class="value red">$${cost.toFixed(0)}</div></div>
-    <div class="stat-card"><div class="label">Profit</div><div class="value ${profit>=0?'green':'red'}">$${profit.toFixed(0)}</div></div>
+    <div class="stat-card"><div class="label">Revenue</div><div class="value green">$${money2n(revenue)}</div></div>
+    <div class="stat-card"><div class="label">Cost of Goods</div><div class="value red">$${money2n(cost)}</div></div>
+    <div class="stat-card"><div class="label">Profit</div><div class="value ${profit>=0?'green':'red'}">$${money2n(profit)}</div></div>
     <div class="stat-card"><div class="label">Margin</div><div class="value">${margin.toFixed(1)}%</div></div>
     <div class="stat-card"><div class="label">Transactions</div><div class="value">${sales.length}</div></div>
-    <div class="stat-card"><div class="label">Out-of-State</div><div class="value blue">$${oosRevenue.toFixed(0)}</div></div>
+    <div class="stat-card"><div class="label">Out-of-State</div><div class="value blue">$${money2n(oosRevenue)}</div></div>
     <div class="stat-card"><div class="label">Sales Tax Collected</div><div class="value">$${sales.reduce((s,x)=>s+(x.tax||0),0).toFixed(2)}</div></div>
     <div class="stat-card"><div class="label">Website Fees</div><div class="value">$${sales.reduce((s,x)=>s+(x.webFee||0),0).toFixed(2)}</div></div>`;
 
@@ -3422,8 +3439,8 @@ function renderSalesView() {
         <div style="height:100%;background:${d.profit>=0?'var(--green)':'var(--red)'};border-radius:3px;width:${(Math.abs(d.profit)/maxCatProfit*100).toFixed(1)}%"></div>
       </div>
       <div style="font-family:var(--font-mono);font-size:11px;min-width:130px;text-align:right">
-        <span style="color:${d.profit>=0?'var(--green)':'var(--red)'};font-weight:700">$${d.profit.toFixed(0)}</span>
-        <span style="color:var(--muted)"> / $${d.revenue.toFixed(0)} rev · ${d.count} sold</span>
+        <span style="color:${d.profit>=0?'var(--green)':'var(--red)'};font-weight:700">$${money2n(d.profit)}</span>
+        <span style="color:var(--muted)"> / $${money2n(d.revenue)} rev · ${d.count} sold</span>
       </div>
     </div>`).join('') : '<div style="color:var(--muted);font-family:var(--font-mono);font-size:12px">No sales in this period</div>';
 
@@ -4202,6 +4219,8 @@ function drawTagCanvas(name, price, cv) {
   return cv;
 }
 
+function money2n(v) { return (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function money2(v) { return '$' + money2n(v); }
 function tagPriceText(p) {
   const n = Number(p) || 0;
   if (!n) return '';
