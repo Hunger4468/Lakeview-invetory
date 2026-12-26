@@ -1307,7 +1307,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.11.0';
+const APP_VERSION = '3.11.1';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -1364,7 +1364,42 @@ let html5QrScanner = null;
 // ─── VIEWS ────────────────────────────────────────────────────────────────────
 const VIEW_IDS = ['summary', 'dash', 'scan', 'log', 'sales'];
 
+// ─── BACK BUTTON ──────────────────────────────────────────────────────────────
+// Each page change (and filter like "Low stock") is a browser history step, so the phone's
+// Back button returns to the previous page. Open pop-ups and the ⋯ menu close on Back.
+let navView = 'dashboard', navFilter = '', navFromPop = false;
+function navRecord(v) {
+  const f = (typeof invFilter !== 'undefined' ? invFilter : '') || '';
+  if (navFromPop) { navView = v; navFilter = f; return; }
+  if (v === navView && f === navFilter) return;
+  try { history.pushState({ v, f }, ''); } catch (e) {}
+  navView = v; navFilter = f;
+}
+function navMarkOverlay() { try { if (!(history.state && history.state.m)) history.pushState({ v: navView, f: navFilter, m: 1 }, ''); } catch (e) {} }
+function anyOverlayOpen() {
+  const sheet = document.getElementById('moreSheet');
+  return (sheet && sheet.classList.contains('open')) || MODAL_IDS.some(id => { const el = document.getElementById(id); return el && el.classList.contains('open'); });
+}
+function closeAllOverlays() {
+  closeMoreSheet();
+  MODAL_IDS.forEach(id => hideModal(id));
+  if (typeof stopCartScanner === 'function') try { stopCartScanner(); } catch (e) {}
+  if (typeof stopRcvScanner === 'function') try { stopRcvScanner(); } catch (e) {}
+  if (typeof stopCntScanner === 'function') try { stopCntScanner(); } catch (e) {}
+}
+try { history.replaceState({ v: 'dashboard', f: '' }, ''); } catch (e) {}
+window.addEventListener('popstate', e => {
+  if (anyOverlayOpen()) { closeAllOverlays(); return; }
+  const st = e.state || { v: 'dashboard', f: '' };
+  if (st.v === navView && (st.f || '') === navFilter) { history.back(); return; } // leftover pop-up marker
+  invFilter = st.f || '';
+  navFromPop = true;
+  try { switchView(st.v, document.querySelector('#bottomTabs [data-tab="' + st.v + '"]')); if (st.v === 'dashboard') renderTable(); }
+  finally { navFromPop = false; }
+});
+
 function switchView(v, btn) {
+  navRecord(v);
   const vid = v === 'dashboard' ? 'dash' : v;
 
   VIEW_IDS.forEach(id => {
@@ -1444,6 +1479,7 @@ if (window.matchMedia) {
 document.addEventListener('DOMContentLoaded', updateThemeMenu);
 
 function openMoreSheet() {
+  navMarkOverlay();
   updateThemeMenu();
   document.getElementById('sheetArchiveLabel').textContent = showArchived ? 'Exit archived view' : 'View archived';
   document.getElementById('sheetGroupSub').textContent = groupByCategory ? 'On' : 'Off';
@@ -1730,7 +1766,7 @@ function goInventory(f) {
   switchView('dashboard', document.querySelector('[data-tab=dashboard]'));
   renderTable();
 }
-function clearInvFilter() { invFilter = ''; renderTable(); }
+function clearInvFilter() { invFilter = ''; navRecord('dashboard'); renderTable(); }
 
 // ─── BULK SELECT + TAG SHORTCUTS ─────────────────────────────────────────────
 let selectMode = false, selectedIds = new Set(), lastShownItems = [];
@@ -4327,7 +4363,7 @@ function showModal(id) {
     if (el) { el.style.display = 'none'; el.classList.remove('open'); }
   });
   const el = document.getElementById(id);
-  if (el) { el.style.display = 'flex'; el.classList.add('open'); }
+  if (el) { el.style.display = 'flex'; el.classList.add('open'); navMarkOverlay(); }
 }
 
 function hideModal(id) {
