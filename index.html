@@ -496,6 +496,17 @@
   /* Category filter chips */
   .cat-chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; -webkit-overflow-scrolling: touch; }
   .cat-chips::-webkit-scrollbar { display: none; }
+  .link-banner { display: none; align-items: center; gap: 12px; background: var(--surface2); border: 1px solid var(--brand); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-size: 13px; line-height: 1.4; }
+  .link-banner > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .link-banner .btn { flex-shrink: 0; }
+  #linkModal { z-index: 260; }
+  .link-row { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--border); color: var(--text); font-family: var(--font-body); padding: 11px 14px; cursor: pointer; }
+  .link-row:last-child { border-bottom: 0; }
+  .link-row:hover, .link-row:focus-visible { background: var(--surface2); }
+  .link-row b { display: block; font-size: 14px; font-weight: 600; }
+  .link-row small { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+  .alt-codes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .alt-codes button { font: 600 12px var(--font-mono); padding: 6px 11px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); cursor: pointer; }
   .cat-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .cat-pick button { font: 600 12px var(--font-mono); padding: 6px 11px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); cursor: pointer; }
   .cat-pick button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
@@ -781,9 +792,10 @@
     <button class="close-btn" onclick="closeModal()">✕</button>
     <h2 id="modalTitle">ADD ITEM</h2>
     <input type="hidden" id="editId">
+    <div class="link-banner" id="fLinkBanner"><div>Already in your inventory?</div><button class="btn primary" onclick="openLinkModal(scanNewCode, 'scan')">Link to existing</button></div>
     <div class="form-group"><label>Item Name *</label><input id="fName" placeholder="e.g. Magpul MBUS Rear Sight"></div>
     <div class="form-row">
-      <div class="form-group"><label>Barcode / UPC</label><input id="fBarcode" placeholder="012345678901"></div>
+      <div class="form-group"><label>Barcode / UPC</label><input id="fBarcode" placeholder="012345678901"><div class="alt-codes" id="fAltCodes"></div></div>
       <div class="form-group"><label>Category</label><input id="fCategory" placeholder="Tap one below or type a new one" autocomplete="off" oninput="renderCatPick()"><div class="cat-pick" id="fCatPick"></div></div>
     </div>
     <div class="form-row">
@@ -803,6 +815,18 @@
       <button class="btn" onclick="closeModal()">Cancel</button>
       <button class="btn primary" onclick="saveItem()">Save Item</button>
     </div>
+  </div>
+</div>
+
+<!-- LINK BARCODE MODAL (opens on top of whichever screen scanned the unknown barcode) -->
+<div class="modal-overlay" id="linkModal">
+  <div class="modal">
+    <button class="close-btn" onclick="closeLinkModal()">✕</button>
+    <h2>LINK BARCODE</h2>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.5">Tap the item that barcode <strong id="linkCode" style="color:var(--text);font-family:var(--font-mono)"></strong> belongs to. Any barcode it already has keeps working too.</div>
+    <div class="form-group" style="margin-bottom:10px"><input id="linkSearch" placeholder="Search name, category or barcode…" autocomplete="off" oninput="renderLinkList()"></div>
+    <div id="linkList" style="max-height:46vh;overflow-y:auto;border:1px solid var(--border);border-radius:8px"></div>
+    <div class="modal-footer"><button class="btn" onclick="closeLinkModal()">Cancel</button></div>
   </div>
 </div>
 
@@ -891,6 +915,7 @@
       <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted);text-align:center;margin-top:6px;letter-spacing:1px">POINT CAMERA AT BARCODE — CLOSES AUTOMATICALLY</div>
     </div>
 
+    <div class="link-banner" id="cartUnknown"></div>
     <!-- Cart items -->
     <div id="cartItemsList" style="max-height:280px;overflow-y:auto;margin-bottom:4px">
       <div id="cartEmpty" style="text-align:center;padding:30px;color:var(--muted);font-family:var(--font-mono);font-size:12px">Cart is empty — scan or search to add items</div>
@@ -1076,6 +1101,7 @@
       <input type="hidden" id="saleItemId">
       <div id="saleDropdown" style="display:none;position:absolute;left:0;right:0;top:calc(100% - 2px);background:var(--surface2);border:1px solid var(--accent);border-top:none;border-radius:0 0 6px 6px;max-height:200px;overflow-y:auto;z-index:300;box-shadow:0 8px 24px rgba(0,0,0,0.4)"></div>
     </div>
+    <div class="link-banner" id="saleUnknown"></div>
     <!-- Inline barcode scanner -->
     <div id="saleScannerWrap" style="display:none;margin-bottom:12px">
       <div id="sale-qr-reader" style="border-radius:8px;overflow:hidden;border:2px solid var(--accent)"></div>
@@ -1282,6 +1308,7 @@
       <div id="rcv-qr-reader" style="border-radius:8px;overflow:hidden;border:2px solid var(--accent)"></div>
       <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted);text-align:center;margin-top:6px;letter-spacing:1px">SCANNER STAYS OPEN — SCAN EVERYTHING IN THE BOX</div>
     </div>
+    <div class="link-banner" id="rcvUnknown"></div>
     <div id="rcvList" style="max-height:260px;overflow-y:auto;margin-bottom:8px">
       <div style="text-align:center;padding:24px;color:var(--muted);font-family:var(--font-mono);font-size:12px" id="rcvEmpty">Nothing received yet</div>
     </div>
@@ -1311,6 +1338,7 @@
       <div id="cntScannerWrap" style="display:none;margin-bottom:10px">
         <div id="cnt-qr-reader" style="border-radius:8px;overflow:hidden;border:2px solid var(--accent)"></div>
       </div>
+    <div class="link-banner" id="cntUnknown"></div>
       <div id="cntList" style="max-height:240px;overflow-y:auto;margin-bottom:8px">
         <div style="text-align:center;padding:24px;color:var(--muted);font-family:var(--font-mono);font-size:12px" id="cntEmpty">Nothing counted yet</div>
       </div>
@@ -1409,7 +1437,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.15.2';
+const APP_VERSION = '3.16.0';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -1435,6 +1463,7 @@ const DB = {
         id: i.id || ('item_' + Math.random().toString(36).slice(2)),
         name: String(i.name || 'Unnamed Item'),
         barcode: String(i.barcode || ''),
+        altBarcodes: Array.isArray(i.altBarcodes) ? i.altBarcodes.map(c => String(c || '').trim()).filter(Boolean) : [], // extra barcodes that also scan as this item
         category: String(i.category || ''),
         qty: Number(i.qty) || 0,
         lowStock: lowFromInput(i.lowStock),
@@ -1492,6 +1521,7 @@ function closeAllOverlays() {
 try { history.replaceState({ v: 'dashboard', f: '' }, ''); } catch (e) {}
 window.addEventListener('popstate', e => {
   if (document.getElementById('fflModal').classList.contains('open')) { closeFflEdit(); try { navMarkOverlay(); } catch (x) {} return; }
+  if (linkCtx) { closeLinkModal(); try { navMarkOverlay(); } catch (x) {} return; }
   if (anyOverlayOpen()) { closeAllOverlays(); return; }
   const st = e.state || { v: 'dashboard', f: '' };
   if (st.v === navView && (st.f || '') === navFilter) { history.back(); return; } // leftover pop-up marker
@@ -1679,11 +1709,80 @@ function sameBarcode(a, b) {
   if (/^\d+$/.test(a) && /^\d+$/.test(b)) return a.replace(/^0+/, '') === b.replace(/^0+/, '');
   return a.toUpperCase() === b.toUpperCase();
 }
+function itemCodes(i) { return [i.barcode, ...(i.altBarcodes || [])].filter(Boolean); }
+function itemHasCode(i, code) { return itemCodes(i).some(c => sameBarcode(c, code)); }
+function codesText(i) { return itemCodes(i).join(' ').toLowerCase(); }
+function parseCodes(v) { return String(v || '').split(/[,;|]/).map(c => c.trim()).filter(Boolean); }
+// Extra barcodes for an item: no blanks, no repeats, never the main barcode again
+function cleanAlts(main, list) {
+  const out = [];
+  (list || []).forEach(c => { if (c && !sameBarcode(c, main) && !out.some(o => sameBarcode(o, c))) out.push(c); });
+  return out;
+}
+
+// ─── LINK AN UNKNOWN BARCODE TO AN EXISTING ITEM ──────────────────────────────
+let linkCtx = null; // { code, from } while the picker is open
+const LINK_AFTER = {
+  scan: (id, code) => { scanNewCode = null; closeModal(); renderTable(); lookupBarcode(code); },
+  cart: id => addToCart(id),
+  sale: id => { const it = DB.items.find(i => i.id === id); if (it) selectSaleItem(it.id, it.name); },
+  rcv: id => rcvAdd(id),
+  cnt: id => cntAdd(id)
+};
+// Cart, Log Sale, Receive and Count: show a bar instead of leaving the screen
+function showUnknownCode(from, code) {
+  const el = document.getElementById(from + 'Unknown');
+  el.innerHTML = '<div>Barcode <strong>' + esc(code) + '</strong> is not in inventory.</div><button class="btn primary">Link to item</button>';
+  el.querySelector('button').onclick = () => openLinkModal(code, from);
+  el.style.display = 'flex';
+}
+function hideUnknownCode(from) { const el = document.getElementById(from + 'Unknown'); if (el) el.style.display = 'none'; }
+function openLinkModal(code, from) {
+  if (!code) return;
+  linkCtx = { code, from };
+  document.getElementById('linkCode').textContent = code;
+  document.getElementById('linkSearch').value = '';
+  renderLinkList();
+  const el = document.getElementById('linkModal'); el.style.display = 'flex'; el.classList.add('open'); navMarkOverlay();
+  setTimeout(() => document.getElementById('linkSearch').focus(), 100);
+}
+function closeLinkModal() { linkCtx = null; hideModal('linkModal'); }
+function renderLinkList() {
+  if (!linkCtx) return;
+  const words = document.getElementById('linkSearch').value.toLowerCase().split(/\s+/).filter(Boolean);
+  // Receive and Count skip archived items, so don't offer them there
+  const hideArchived = linkCtx.from === 'rcv' || linkCtx.from === 'cnt';
+  const items = DB.items.filter(i => {
+    if (hideArchived && i.archived) return false;
+    const t = (i.name + ' ' + i.category + ' ' + codesText(i)).toLowerCase();
+    return words.every(w => t.includes(w));
+  }).sort((a, b) => (itemCodes(a).length ? 1 : 0) - (itemCodes(b).length ? 1 : 0) || a.name.localeCompare(b.name));
+  const box = document.getElementById('linkList');
+  box.innerHTML = items.map(i => `<button type="button" class="link-row" data-id="${esc(i.id)}"><b>${esc(i.name)}</b><small>${esc([i.category, 'Qty ' + i.qty, itemCodes(i).length ? 'UPC ' + itemCodes(i).join(', ') : 'No barcode yet', i.archived ? 'Archived' : ''].filter(Boolean).join(' · '))}</small></button>`).join('')
+    || '<div style="padding:16px;font-size:13px;color:var(--muted)">No items match that search.</div>';
+  box.querySelectorAll('.link-row').forEach(b => b.onclick = () => linkCodeTo(b.dataset.id));
+  box.scrollTop = 0;
+}
+function linkCodeTo(id) {
+  if (!linkCtx) return;
+  const { code, from } = linkCtx;
+  const items = DB.items, item = items.find(i => i.id === id);
+  if (!item) return;
+  pushUndo('Link barcode to ' + item.name);
+  if (item.barcode) item.altBarcodes = cleanAlts(item.barcode, [...item.altBarcodes, code]);
+  else item.barcode = code;
+  DB.items = items;
+  closeLinkModal();
+  hideUnknownCode(from);
+  LINK_AFTER[from](id, code);
+  toast('Linked ' + code + ' to ' + item.name, 'success');
+}
+
 let scanNewCode = null;
 function lookupBarcode(code) {
   code = (code||'').trim(); if (!code) return;
   document.getElementById('notFoundMsg').style.display = 'none';
-  const item = DB.items.find(i => sameBarcode(i.barcode, code));
+  const item = DB.items.find(i => itemHasCode(i, code));
   if (!item) {
     document.getElementById('scanResultCard').style.display = 'none';
     if (document.getElementById('itemModal').classList.contains('open')) return; // scanner fires repeatedly
@@ -1693,6 +1792,7 @@ function lookupBarcode(code) {
     document.getElementById('modalTitle').textContent = 'NEW ITEM';
     document.getElementById('fBarcode').value = code;
     document.getElementById('fQty').value = '1';
+    if (DB.items.length) document.getElementById('fLinkBanner').style.display = 'flex';
     toast('New barcode ' + code + ' · add the item', 'success');
     return;
   }
@@ -1719,7 +1819,7 @@ function confirmAdj() {
   if (adjType==='in') items[idx].qty += adjCount;
   else items[idx].qty = Math.max(0, items[idx].qty - adjCount);
   addLog(items[idx], adjType, adjCount); DB.items = items;
-  document.getElementById('srMeta').textContent = (items[idx].category||'') + (items[idx].category?' · ':'') + 'Barcode: ' + (items[idx].barcode||'') + ' · Current qty: ' + items[idx].qty;
+  document.getElementById('srMeta').textContent = (items[idx].category||'') + (items[idx].category?' · ':'') + 'Barcode: ' + itemCodes(items[idx]).join(', ') + ' · Current qty: ' + items[idx].qty;
   toast((adjType==='in'?'+':'-') + adjCount + ' — ' + items[idx].name, 'success');
   adjCount = 1; document.getElementById('adjQty').textContent = 1;
 }
@@ -1777,7 +1877,7 @@ function renderTable() {
   let items = DB.items.filter(i =>
     (!!i.archived === showArchived) &&
     (i.name.toLowerCase().includes(q) ||
-    (i.barcode||'').toLowerCase().includes(q) ||
+    codesText(i).includes(q) ||
     (i.category||'').toLowerCase().includes(q))
   );
   if (activeChipCat !== 'all') items = items.filter(i => (i.category || '').toLowerCase() === activeChipCat.toLowerCase());
@@ -2010,8 +2110,15 @@ function unarchiveItem(id) {
 }
 
 // ─── ADD/EDIT ─────────────────────────────────────────────────────────────────
+let formAlts = []; // extra barcodes shown in the open item form; saved with Save Item
+function renderFormAlts() {
+  const box = document.getElementById('fAltCodes');
+  box.innerHTML = formAlts.map((c, k) => `<button type="button" title="Remove this barcode" aria-label="Remove barcode ${esc(c)}" onclick="formAlts.splice(${k},1);renderFormAlts()">${esc(c)} ✕</button>`).join('');
+}
 function openAddModal() {
   document.getElementById('modalTitle').textContent='ADD ITEM';
+  document.getElementById('fLinkBanner').style.display='none';
+  formAlts=[]; renderFormAlts();
   document.getElementById('editId').value='';
   ['fName','fBarcode','fCategory','fNotes'].forEach(id=>document.getElementById(id).value='');
   ['fQty','fLow','fCost','fPrice'].forEach(id=>document.getElementById(id).value='');
@@ -2026,6 +2133,8 @@ function openAddModal() {
 function openEditModal(id) {
   const item=DB.items.find(i=>i.id===id); if(!item) return;
   document.getElementById('modalTitle').textContent='EDIT ITEM';
+  document.getElementById('fLinkBanner').style.display='none';
+  formAlts=[...item.altBarcodes]; renderFormAlts();
   document.getElementById('editId').value=id;
   document.getElementById('fName').value=item.name;
   document.getElementById('fBarcode').value=item.barcode||'';
@@ -2055,6 +2164,8 @@ function saveItem() {
   const items=DB.items;
   const editId=document.getElementById('editId').value;
   const data={name,barcode:document.getElementById('fBarcode').value.trim(),category:document.getElementById('fCategory').value.trim(),qty,lowStock:lowFromInput(document.getElementById('fLow').value.trim()),noReorder:document.getElementById('fNoReorder').checked,cost:parseFloat(document.getElementById('fCost').value)||0,price:parseFloat(document.getElementById('fPrice').value)||0,notes:document.getElementById('fNotes').value.trim()};
+  if(!data.barcode&&formAlts.length) data.barcode=formAlts[0]; // main barcode cleared: the next one takes over
+  data.altBarcodes=cleanAlts(data.barcode,formAlts);
   if(editId){const idx=items.findIndex(i=>i.id===editId);if(idx!==-1){data.id=editId;data.archived=!!items[idx].archived;data.tagQty=items[idx].tagQty;data.tagPrice=items[idx].tagPrice;data.tagAt=items[idx].tagAt;data.priceHist=items[idx].priceHist||[];recordPriceChange(data,data.cost,data.price,'Edit',items[idx]);items[idx]=data;}}
   else{data.id='item_'+Date.now();data.priceHist=(data.cost||data.price)?[{d:new Date().toISOString().slice(0,10),cost:data.cost,price:data.price,src:'Added'}]:[];items.push(data);}
   DB.items=items; closeModal(); renderTable();
@@ -2112,8 +2223,8 @@ function clearLog() { if(!confirm('Clear all transaction history?')) return; DB.
 
 // ─── CSV ──────────────────────────────────────────────────────────────────────
 function exportCSV() {
-  const rows=[['Name','Barcode','Category','Qty','Low Stock','Cost','Price','Notes']];
-  DB.items.forEach(i=>rows.push([i.name,i.barcode||'',i.category||'',i.qty,lowLevel(i),i.cost||'',i.price||'',i.notes||'']));
+  const rows=[['Name','Barcode','Category','Qty','Low Stock','Cost','Price','Notes','Other Barcodes']];
+  DB.items.forEach(i=>rows.push([i.name,i.barcode||'',i.category||'',i.qty,lowLevel(i),i.cost||'',i.price||'',i.notes||'',i.altBarcodes.join(', ')]));
   const csv=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
   a.download='lakeview-inventory-'+new Date().toISOString().slice(0,10)+'.csv'; a.click();
@@ -2331,7 +2442,8 @@ function handleCsvUpload(event) {
       const header = rows[0].map(h => h.trim().toLowerCase());
       const col = (names) => header.findIndex(h => names.some(n => h.includes(n)));
       const iName = col(['name','description','item']);
-      const iBarcode = col(['barcode','upc','sku']);
+      const iAlts = header.findIndex(h => h.includes('other barcode'));
+      const iBarcode = header.findIndex((h, k) => k !== iAlts && ['barcode','upc','sku'].some(n => h.includes(n)));
       const iCat = col(['category','type']);
       const iQty = col(['qty','quantity','stock']);
       const iLow = col(['low']);
@@ -2350,7 +2462,7 @@ function handleCsvUpload(event) {
         if (!name) { continue; }
         const barcode = iBarcode !== -1 ? (row[iBarcode]||'').trim() : '';
         const existingIdx = items.findIndex(it =>
-          (barcode && it.barcode === barcode) || it.name.toLowerCase() === name.toLowerCase()
+          itemHasCode(it, barcode) || it.name.toLowerCase() === name.toLowerCase()
         );
         if (existingIdx !== -1 && items[existingIdx].archived) { archivedSkipped++; continue; }
         const qty = iQty !== -1 ? (parseInt(row[iQty])||0) : 0;
@@ -2360,10 +2472,12 @@ function handleCsvUpload(event) {
           if (qty) items[existingIdx].qty += qty;
           if (cost) { recordPriceChange(items[existingIdx], cost, items[existingIdx].price, 'CSV import'); items[existingIdx].cost = cost; }
           updated++;
+          if (iAlts !== -1) items[existingIdx].altBarcodes = cleanAlts(items[existingIdx].barcode, [...items[existingIdx].altBarcodes, ...parseCodes(row[iAlts])]);
         } else {
           items.push({
             id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2),
             name, barcode,
+            altBarcodes: iAlts !== -1 ? cleanAlts(barcode, parseCodes(row[iAlts])) : [],
             category: iCat !== -1 ? (row[iCat]||'').trim() : '',
             qty,
             lowStock: iLow !== -1 ? lowFromInput(String(row[iLow]).trim()) : 2,
@@ -2866,7 +2980,7 @@ function importPdfRows() {
   pdfParsed.forEach(entry => {
     if (!entry.name) { skipped++; return; }
     const existingIdx = items.findIndex(i =>
-      (entry.barcode && i.barcode === entry.barcode) ||
+      itemHasCode(i, entry.barcode) ||
       i.name.toLowerCase() === entry.name.toLowerCase()
     );
     if (existingIdx !== -1 && items[existingIdx].archived) {
@@ -3107,6 +3221,7 @@ function openSaleModal() {
   document.getElementById('friendThumb').style.left = '2px';
   document.getElementById('saleProfitPreview').style.display = 'none';
   document.getElementById('saleDropdown').style.display = 'none';
+  hideUnknownCode('sale');
   showModal('saleModal');
   setTimeout(() => document.getElementById('saleItemSearch').focus(), 120);
 }
@@ -3148,11 +3263,12 @@ function toggleSaleScanner() {
 }
 
 function onSaleScanSuccess(code) {
+  hideUnknownCode('sale');
   stopSaleScanner();
-  const item = DB.items.find(i => sameBarcode(i.barcode, code));
+  const item = DB.items.find(i => itemHasCode(i, code));
   if (!item) {
     toast('Barcode not found in inventory: ' + code, 'error');
-    document.getElementById('saleItemSearch').value = code;
+    showUnknownCode('sale', code);
     return;
   }
   selectSaleItem(item.id, item.name);
@@ -3179,7 +3295,7 @@ function filterSaleItems() {
   const q = document.getElementById('saleItemSearch').value.toLowerCase();
   const items = DB.items.filter(i => i.qty > 0 && (
     i.name.toLowerCase().includes(q) ||
-    (i.barcode||'').toLowerCase().includes(q) ||
+    codesText(i).includes(q) ||
     (i.notes||'').toLowerCase().includes(q) ||
     (i.category||'').toLowerCase().includes(q)
   ));
@@ -3191,7 +3307,7 @@ function showSaleDropdown() {
   const items = DB.items.filter(i => i.qty > 0 && (
     !q ||
     i.name.toLowerCase().includes(q) ||
-    (i.barcode||'').toLowerCase().includes(q) ||
+    codesText(i).includes(q) ||
     (i.notes||'').toLowerCase().includes(q)
   ));
   renderSaleDropdown(items);
@@ -3592,6 +3708,7 @@ let cart = []; // [{itemId, name, barcode, qty, priceEach, cost}]
 let cartScannerInstance = null;
 
 function openCartModal() {
+  hideUnknownCode('cart');
   cart = [];
   document.getElementById('cartItemSearch').value = '';
   document.getElementById('cartDropdown').style.display = 'none';
@@ -3627,7 +3744,7 @@ function filterCartItems() {
   const q = document.getElementById('cartItemSearch').value.toLowerCase();
   const items = DB.items.filter(i => i.qty > 0 && (
     i.name.toLowerCase().includes(q) ||
-    (i.barcode||'').toLowerCase().includes(q) ||
+    codesText(i).includes(q) ||
     (i.category||'').toLowerCase().includes(q) ||
     (i.notes||'').toLowerCase().includes(q)
   ));
@@ -3638,7 +3755,7 @@ function showCartDropdown() {
   const q = document.getElementById('cartItemSearch').value.toLowerCase();
   const items = DB.items.filter(i => i.qty > 0 && (
     !q || i.name.toLowerCase().includes(q) ||
-    (i.barcode||'').toLowerCase().includes(q)
+    codesText(i).includes(q)
   ));
   renderCartDropdown(items);
 }
@@ -3675,7 +3792,7 @@ function cartSearchKey(e) {
     if (cartDDIndex >= 0 && items[cartDDIndex]) {
       const id = DB.items.filter(i => i.qty > 0).find(i => {
         const q = document.getElementById('cartItemSearch').value.toLowerCase();
-        return i.name.toLowerCase().includes(q) || (i.barcode||'').toLowerCase().includes(q);
+        return i.name.toLowerCase().includes(q) || codesText(i).includes(q);
       });
       const el = items[cartDDIndex];
       const match = DB.items.find(i => i.qty > 0 && esc(i.name) === el.querySelector('div > div').textContent);
@@ -3868,8 +3985,10 @@ function toggleCartScanner() {
     formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E, Html5QrcodeSupportedFormats.CODE_128, Html5QrcodeSupportedFormats.CODE_39]
   }, false);
   cartScannerInstance.render(code => {
-    const item = DB.items.find(i => sameBarcode(i.barcode, code));
-    if (!item) { toast('Barcode not found: ' + code, 'error'); return; }
+    if (linkCtx) return; // picking an item for an unknown barcode
+    const item = DB.items.find(i => itemHasCode(i, code));
+    if (!item) { toast('Barcode not found: ' + code, 'error'); showUnknownCode('cart', code); return; }
+    hideUnknownCode('cart');
     addToCart(item.id);
     // Keep scanner open for next item
   }, () => {});
@@ -4005,7 +4124,7 @@ function filterTmplItems() {
   const q = document.getElementById('tmplItemSearch').value.toLowerCase();
   const items = DB.items.filter(i =>
     i.name.toLowerCase().includes(q) ||
-    (i.barcode||'').toLowerCase().includes(q) ||
+    codesText(i).includes(q) ||
     (i.category||'').toLowerCase().includes(q)
   );
   renderTmplDropdown(items);
@@ -4015,7 +4134,7 @@ function showTmplDropdown() {
   const q = document.getElementById('tmplItemSearch').value.toLowerCase();
   const items = DB.items.filter(i => !q ||
     i.name.toLowerCase().includes(q) ||
-    (i.barcode||'').toLowerCase().includes(q)
+    codesText(i).includes(q)
   );
   renderTmplDropdown(items);
 }
@@ -4051,7 +4170,7 @@ function tmplSearchKey(e) {
   else if (e.key === 'Enter' && tmplDDIndex >= 0) {
     e.preventDefault();
     const q = document.getElementById('tmplItemSearch').value.toLowerCase();
-    const match = DB.items.filter(i => !q || i.name.toLowerCase().includes(q) || (i.barcode||'').toLowerCase().includes(q))[tmplDDIndex];
+    const match = DB.items.filter(i => !q || i.name.toLowerCase().includes(q) || codesText(i).includes(q))[tmplDDIndex];
     if (match) addToTmpl(match.id);
   }
 }
@@ -4372,7 +4491,7 @@ function tagItemsShown() {
   const cat = document.getElementById('tagCat').value;
   let list = DB.items.filter(i => !i.archived && Number(i.price) > 0);
   if (cat) list = list.filter(i => (i.category || '') === cat);
-  if (q) list = list.filter(i => (i.name + ' ' + (i.barcode||'') + ' ' + (i.category||'')).toLowerCase().includes(q));
+  if (q) list = list.filter(i => (i.name + ' ' + codesText(i) + ' ' + (i.category||'')).toLowerCase().includes(q));
   if (tagHide) list = list.filter(i => tagCopies[i.id] || (i.qty > 0 && tagState(i) !== 'done'));
   return list.sort((a,b) => ((tagCopies[b.id]?1:0) - (tagCopies[a.id]?1:0)) || ((tagReq[b.id]?1:0) - (tagReq[a.id]?1:0)) || a.name.localeCompare(b.name));
 }
@@ -4531,7 +4650,7 @@ let rcvScannerInstance = null;
 function openReceiveModal() {
   stopScanner();
   if (typeof stopCntScanner === 'function') stopCntScanner();
-  rcvPending = {};
+  rcvPending = {}; hideUnknownCode('rcv');
   document.getElementById('rcvSearch').value = '';
   document.getElementById('rcvDropdown').style.display = 'none';
   document.getElementById('rcvScannerWrap').style.display = 'none';
@@ -4543,7 +4662,7 @@ function closeReceiveModal() { stopRcvScanner(); hideModal('receiveModal'); }
 function filterRcvItems() { rcvShowDD(document.getElementById('rcvSearch').value.toLowerCase()); }
 function showRcvDropdown() { rcvShowDD(document.getElementById('rcvSearch').value.toLowerCase()); }
 function rcvShowDD(q) {
-  const items = DB.items.filter(i => !i.archived && (!q || i.name.toLowerCase().includes(q) || (i.barcode||'').toLowerCase().includes(q)));
+  const items = DB.items.filter(i => !i.archived && (!q || i.name.toLowerCase().includes(q) || codesText(i).includes(q)));
   const dd = document.getElementById('rcvDropdown');
   dd.innerHTML = items.slice(0,12).map(i =>
     `<div style="padding:9px 14px;cursor:pointer;border-bottom:1px solid var(--border)" onmousedown="rcvAdd('${i.id}')" onmouseover="this.style.background='var(--surface)'" onmouseout="this.style.background=''">
@@ -4609,11 +4728,13 @@ function toggleRcvScanner() {
   rcvScannerInstance = new Html5QrcodeScanner('rcv-qr-reader', { fps:10, qrbox:{width:280,height:100}, rememberLastUsedCamera:true, supportedScanTypes:[Html5QrcodeScanType.SCAN_TYPE_CAMERA] }, false);
   let lastCode=null, lastTime=0;
   rcvScannerInstance.render(code => {
+    if (linkCtx) return; // picking an item for an unknown barcode
     const now=Date.now();
     if (code===lastCode && now-lastTime<1500) return;
     lastCode=code; lastTime=now;
-    const item = DB.items.find(i => sameBarcode(i.barcode, code) && !i.archived);
-    if (!item) { toast('Not found: ' + code, 'error'); return; }
+    const item = DB.items.find(i => itemHasCode(i, code) && !i.archived);
+    if (!item) { toast('Not found: ' + code, 'error'); showUnknownCode('rcv', code); return; }
+    hideUnknownCode('rcv');
     rcvAdd(item.id);
   }, ()=>{});
 }
@@ -4630,7 +4751,7 @@ let cntScannerInstance = null;
 function openCountModal() {
   stopScanner();
   if (typeof stopRcvScanner === 'function') stopRcvScanner();
-  cntCounts = {};
+  cntCounts = {}; hideUnknownCode('cnt');
   document.getElementById('cntSearch').value = '';
   document.getElementById('cntDropdown').style.display = 'none';
   document.getElementById('cntScannerWrap').style.display = 'none';
@@ -4644,7 +4765,7 @@ function closeCountModal() { stopCntScanner(); hideModal('countModal'); }
 function filterCntItems() { cntShowDD(document.getElementById('cntSearch').value.toLowerCase()); }
 function showCntDropdown() { cntShowDD(document.getElementById('cntSearch').value.toLowerCase()); }
 function cntShowDD(q) {
-  const items = DB.items.filter(i => !i.archived && (!q || i.name.toLowerCase().includes(q) || (i.barcode||'').toLowerCase().includes(q)));
+  const items = DB.items.filter(i => !i.archived && (!q || i.name.toLowerCase().includes(q) || codesText(i).includes(q)));
   const dd = document.getElementById('cntDropdown');
   dd.innerHTML = items.slice(0,12).map(i =>
     `<div style="padding:9px 14px;cursor:pointer;border-bottom:1px solid var(--border)" onmousedown="cntAdd('${i.id}')" onmouseover="this.style.background='var(--surface)'" onmouseout="this.style.background=''">
@@ -4733,11 +4854,13 @@ function toggleCntScanner() {
   cntScannerInstance = new Html5QrcodeScanner('cnt-qr-reader', { fps:10, qrbox:{width:280,height:100}, rememberLastUsedCamera:true, supportedScanTypes:[Html5QrcodeScanType.SCAN_TYPE_CAMERA] }, false);
   let lastCode=null, lastTime=0;
   cntScannerInstance.render(code => {
+    if (linkCtx) return; // picking an item for an unknown barcode
     const now=Date.now();
     if (code===lastCode && now-lastTime<1500) return;
     lastCode=code; lastTime=now;
-    const item = DB.items.find(i => sameBarcode(i.barcode, code) && !i.archived);
-    if (!item) { toast('Not found: ' + code, 'error'); return; }
+    const item = DB.items.find(i => itemHasCode(i, code) && !i.archived);
+    if (!item) { toast('Not found: ' + code, 'error'); showUnknownCode('cnt', code); return; }
+    hideUnknownCode('cnt');
     cntAdd(item.id);
     toast('Counted: ' + item.name + ' (' + cntCounts[item.id] + ')', 'success');
   }, ()=>{});
@@ -4853,10 +4976,10 @@ function exportExcel() {
   const wb = XLSX.utils.book_new();
 
   // --- Inventory sheet ---
-  const invHeader = ['ID','Name','Barcode','Category','Qty','Low Stock','Cost','Price','Notes','Archived','No Reorder'];
-  const invRows = DB.items.map(i => [i.id, i.name, i.barcode, i.category, i.qty, i.lowStock, i.cost, i.price, i.notes, i.archived ? 'Yes' : '', i.noReorder ? 'Yes' : '']);
+  const invHeader = ['ID','Name','Barcode','Category','Qty','Low Stock','Cost','Price','Notes','Archived','No Reorder','Other Barcodes'];
+  const invRows = DB.items.map(i => [i.id, i.name, i.barcode, i.category, i.qty, i.lowStock, i.cost, i.price, i.notes, i.archived ? 'Yes' : '', i.noReorder ? 'Yes' : '', i.altBarcodes.join(', ')]);
   const invWs = XLSX.utils.aoa_to_sheet([invHeader, ...invRows]);
-  invWs['!cols'] = [{wch:22},{wch:36},{wch:16},{wch:16},{wch:7},{wch:10},{wch:9},{wch:9},{wch:30},{wch:9},{wch:11}];
+  invWs['!cols'] = [{wch:22},{wch:36},{wch:16},{wch:16},{wch:7},{wch:10},{wch:9},{wch:9},{wch:30},{wch:9},{wch:11},{wch:30}];
   XLSX.utils.book_append_sheet(wb, invWs, 'Inventory');
 
   // --- Sales sheet ---
@@ -4893,6 +5016,7 @@ function exportExcel() {
     ['• Qty, Cost, Price, Low Stock must be numbers.'],
     ['• Archived: put "Yes" to hide an item from inventory, blank to keep it active.'],
     ['• No Reorder: put "Yes" to keep an item in inventory but off low stock and reorder lists. A Low Stock of 0 does the same.'],
+    ['• Other Barcodes: extra barcodes that also scan as this item, separated by commas.'],
     ['• Every import can be undone with the ↩ Undo button.'],
   ];
   const infoWs = XLSX.utils.aoa_to_sheet(info);
@@ -4953,6 +5077,7 @@ function handleExcelUpload(event) {
           archived: String(row['Archived']||'').trim().toLowerCase().startsWith('y')
         };
         if ('No Reorder' in row) rec.noReorder = String(row['No Reorder']||'').trim().toLowerCase().startsWith('y');
+        if ('Other Barcodes' in row) rec.altBarcodes = cleanAlts(rec.barcode, parseCodes(row['Other Barcodes']));
         if (id && byId[id]) {
           const tgt = newItems.find(x => x.id === id);
           recordPriceChange(tgt, rec.cost, rec.price, 'Excel import');
