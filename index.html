@@ -1468,7 +1468,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.18.0';
+const APP_VERSION = '3.19.0';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -1784,14 +1784,14 @@ function findItemIdx(items, code, name) {
 // Brand, then other spellings. ^ = only when the name starts with it, because the word is also a
 // cartridge (.223 Remington) or a gun that an accessory fits (Holster Glock 19).
 const KNOWN_BRANDS = `
-Aero Precision;Aguila;Aimpoint;^AimSport|AIM Sports;^Alexander Arms;^American Tactical|^ATI;Ammo Inc;Anderson Manufacturing|^Anderson
+Aero Precision|^Aero;Aguila;Aimpoint;^AimSport|AIM Sports;^Alexander Arms;^American Tactical|^ATI;Ammo Inc;Anderson Manufacturing|^Anderson
 ^Armscor;B5 Systems|^B5;Backfire;Ballistic Advantage;Barnes;^Benelli;^Beretta;^Bersa;Birchwood Casey;BlackHawk;Black Rain Ordnance
 ^Blazer;Bravo Company|BCM;Breakthrough Clean|^Breakthrough;^Browning;Burris;Bushnell;^Byrna;Caldwell;^Canik;CCI;^Century Arms;^Charter Arms;^Christensen Arms
 ^CMMG;CMC Triggers|^CMC;^Colt;Crimson Trace;^CVA;^CZ;^Daniel Defense;DeSantis;^Diamondback;Duramag;EOTech
 Ergo Grips|^Ergo;ETS;Faxon;Federal Premium;^Federal|^FED;Fiocchi;^FN;Fobus;^FosTecH;FAB Defense;Frog Lube|FrogLube;Frankford Arsenal;^Geissele|Geissele Automatics
 ^Glock;Gun Storage Solutions;^H&K|^HK|^Heckler & Koch;Hexmag;^Henry;^Heritage;^Hi-Point;Hogue;Holosun;Hoppe's|Hoppes;Hornady|HRNDY;^Howa;^IWI;^Inland;^Kahr;^Kel-Tec|^KelTec
 ^Kimber;KCI;Knight's Armament;KRISS;LaRue Tactical|^LaRue;^Lancer;^Lapua;Lantac;^Lee|Lee Precision;Leupold;Liberty Ammunition;Lucas Oil;Luth-AR;Lyman;Magpul|Mag Pul;Magtech;^Marlin;^Maxim Defense;Mec-Gar|MecGar
-Mission First Tactical|^MFT;Midwest Industries;^Mossberg;MTM Case-Gard|^MTM;^Norma;Nosler;NcSTAR;Olight;Otis;Pachmayr;^Palmetto State Armory|^PSA;PMC;Pearce Grip|^Pearce;Primary Arms;Primary Weapons Systems|^PWS;ProMag;^PTR;Radian;Radical Firearms
+Mission First Tactical|^MFT;Midwest Industries;^MDT;^Mossberg;MTM Case-Gard|^MTM;^Norma;Nosler;NcSTAR;Olight;Otis;Pachmayr;^Palmetto State Armory|^PSA;PMC;Pearce Grip|^Pearce;Primary Arms;Primary Weapons Systems|^PWS;ProMag;^PTR;Radian;Radical Firearms
 Real Avid;^Remington|^REM;Rem Oil;^Rock Island Armory|^Rock Island;^Rossi;^Ruger;Safariland;^Savage|^Savage Arms;^SCCY;Schmeisser;Sellier & Bellot|^S&B;SB Tactical;^SDS Imports;^SIG Sauer|^SIG;Sightmark;SilencerCo;Smith's Consumer
 ^Smith & Wesson|^S&W|^Smith and Wesson;Speer;^Springfield Armory|^Springfield;^Stag Arms;^Steyr;^Stoeger;Streamlight;Strike Industries;SureFire;Swab-Its;Tapco;^Taurus;^Thompson;^Tikka;Timney;^Tisas;TruGlo;Trijicon;Troy Industries|^Troy;TriStar
 TulAmmo|^Tula;^Uberti;Uncle Mike's;UTG|UTG Pro;Viridian;Vortex|Vortex Optics;Walker's|Walkers;^Walther;^Weatherby;Wheeler;Wilson Combat;^Winchester|^WIN;Wolf;^Zastava;Z-Hat`
@@ -4517,7 +4517,7 @@ function turnCanvas(cv, deg) {
 const TAG_LOGO = new Image();
 TAG_LOGO.onload = () => { try { if (document.getElementById('tagModal').classList.contains('open')) updateTagFooter(); } catch (e) {} };
 TAG_LOGO.src = 'data:image/png;base64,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';
-function drawTagCanvas(name, price, cv) {
+function drawTagCanvas(name, price, cv, brand) {
   const { w, h } = tagDims();
   const W = Math.round(w * TAG_DPI), H = Math.round(h * TAG_DPI), pt = TAG_DPI / 72;
   cv = cv || document.createElement('canvas');
@@ -4539,8 +4539,20 @@ function drawTagCanvas(name, price, cv) {
   const priceH = pricePt * pt * 0.78;
   if (priceTxt) g.fillText(priceTxt, W - padX - g.measureText(priceTxt).width, H - padY);
   if (logoOk) g.drawImage(TAG_LOGO, padX, H - padY - logoH, logoW, logoH);
-  // Name: largest font that fits the space above the price
-  const areaH = H - 2 * padY - priceH - 0.05 * TAG_DPI, maxW = W - 2 * padX;
+  // Brand (manufacturer): bold capitals on the top line, and left off the start of the name below it
+  const maxW = W - 2 * padX;
+  brand = String(brand || '').trim();
+  let topY = padY;
+  if (brand) {
+    name = String(name || ''); name = name.slice(brandPrefixLen(brand, name)) || name;
+    let bPt = h >= 1.2 ? 12 : 10.5; const bt = brand.toUpperCase();
+    g.font = `900 ${bPt * pt}px Arial, Helvetica, sans-serif`;
+    while (g.measureText(bt).width > maxW && bPt > 6) { bPt -= 0.5; g.font = `900 ${bPt * pt}px Arial, Helvetica, sans-serif`; }
+    g.fillText(bt, padX, padY + bPt * pt * 0.78);
+    topY = padY + bPt * pt * 0.78 + 0.035 * TAG_DPI;
+  }
+  // Name: largest font that fits the space between the brand and the price
+  const areaH = H - topY - padY - priceH - 0.05 * TAG_DPI;
   const wrap = (txt, px) => {
     g.font = `700 ${px}px Arial, Helvetica, sans-serif`;
     const lines = []; let cur = '';
@@ -4570,7 +4582,7 @@ function drawTagCanvas(name, price, cv) {
     lines[maxLines - 1] = last.replace(/\s+$/, '') + '…';
   }
   g.font = `700 ${namePt * pt}px Arial, Helvetica, sans-serif`;
-  lines.forEach((ln, k) => g.fillText(ln, padX, padY + namePt * pt * 0.95 + k * lh));
+  lines.forEach((ln, k) => g.fillText(ln, padX, topY + namePt * pt * 0.95 + k * lh));
   return cv;
 }
 
@@ -4586,7 +4598,7 @@ let tagLastList = null;
 function tagExpand(list) {
   const imgs = [];
   const turn = tagTurn();
-  list.forEach(t => { if (t.copies > 0) { const src = turnCanvas(drawTagCanvas(t.name, t.price), turn).toDataURL('image/png'); for (let k = 0; k < t.copies; k++) imgs.push(src); } });
+  list.forEach(t => { if (t.copies > 0) { const src = turnCanvas(drawTagCanvas(t.name, t.price, null, t.brand), turn).toDataURL('image/png'); for (let k = 0; k < t.copies; k++) imgs.push(src); } });
   return imgs;
 }
 function printTags(list) { // list: [{name, price, copies}]
@@ -4640,7 +4652,7 @@ function printTagFromForm() {
   const price = parseFloat(document.getElementById('fPrice').value);
   if (!name) { toast('Item needs a name', 'error'); return; }
   if (!(price > 0)) { toast('Add a sell price first', 'error'); return; }
-  printTags([{name, price, copies:1}]);
+  printTags([{name, price, brand: canonBrand(document.getElementById('fBrand').value, DB.items), copies:1}]);
 }
 // tagReq = copies asked for; tagCopies = what will print after skipping already-printed tags
 let tagReq = {}, tagManual = new Set(), tagSkip = true, tagLastPrint = null, tagHide = false;
@@ -4733,7 +4745,7 @@ function tagMark(printed) {
   toast(ids.length + (printed ? ' marked printed' : ' marked not printed'), 'success');
 }
 function tagPdfSelected() {
-  const list = Object.keys(tagCopies).map(id => { const i = DB.items.find(x => x.id === id); return i ? {id, name:i.name, price:i.price, copies:tagCopies[id]} : null; }).filter(Boolean);
+  const list = Object.keys(tagCopies).map(id => { const i = DB.items.find(x => x.id === id); return i ? {id, name:i.name, brand:i.brand, price:i.price, copies:tagCopies[id]} : null; }).filter(Boolean);
   if (!list.length) return;
   tagLastPrint = list; tagLastList = list;
   makeTagPdf(list);
@@ -4795,7 +4807,7 @@ function updateTagFooter() {
   const pb = document.getElementById('tagPdfBtn'); if (pb) { pb.disabled = !total; pb.style.opacity = total ? '1' : '0.5'; }
   const first = DB.items.find(i => i.id === ids[0]) || tagItemsShown().find(i => Number(i.price) > 0);
   const pv = document.getElementById('tagPreviewCanvas');
-  if (first) { drawTagCanvas(first.name, first.price, pv); pv.style.width = tagDims().w + 'in'; document.getElementById('tagPreview').style.display = ''; }
+  if (first) { drawTagCanvas(first.name, first.price, pv, first.brand); pv.style.width = tagDims().w + 'in'; document.getElementById('tagPreview').style.display = ''; }
   else document.getElementById('tagPreview').style.display = 'none';
 }
 function showTagConfirm(on) {
@@ -4805,7 +4817,7 @@ function showTagConfirm(on) {
 }
 function printSelectedTags() {
   const ids = Object.keys(tagCopies);
-  const list = ids.map(id => { const i = DB.items.find(x => x.id === id); return i ? {id, name:i.name, price:i.price, copies:tagCopies[id]} : null; }).filter(Boolean);
+  const list = ids.map(id => { const i = DB.items.find(x => x.id === id); return i ? {id, name:i.name, brand:i.brand, price:i.price, copies:tagCopies[id]} : null; }).filter(Boolean);
   if (!list.length) return;
   tagLastPrint = list;
   printTags(list);
