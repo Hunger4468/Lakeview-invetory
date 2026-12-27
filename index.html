@@ -607,6 +607,50 @@
 .noreorder-row input { width:20px; height:20px; margin-top:1px; accent-color:var(--brand); flex-shrink:0; }
 .noreorder-row .nr-sub { display:block; font-size:11px; color:var(--muted); margin-top:2px; line-height:1.35; }
 
+  /* NEEDS ATTENTION (Summary) + PLAN PAGE */
+  .pl-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
+  .na-head { padding: 12px 14px 8px; font-size: 14px; font-weight: 600; }
+  .na-row { border-top: 1px solid var(--border); }
+  .na-row summary { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 7px 14px; cursor: pointer; list-style: none; font-size: 14px; font-weight: 600; }
+  .na-row summary::-webkit-details-marker { display: none; }
+  .na-row summary::after { content: '›'; margin-left: auto; font-size: 20px; line-height: 1; color: var(--muted); transition: transform .15s; }
+  .na-row[open] summary::after { transform: rotate(90deg); }
+  .na-n { min-width: 38px; padding: 4px 6px; border-radius: 6px; text-align: center; font-family: var(--font-mono); font-size: 14px; background: var(--surface2); color: var(--text); }
+  .na-n.bad, .pl-badge.bad { background: color-mix(in srgb, var(--red) 14%, var(--surface)); color: var(--red); }
+  .na-n.warn, .pl-badge.warn { background: color-mix(in srgb, var(--warn) 16%, var(--surface)); color: var(--warn); }
+  .na-body { padding: 0 14px 12px 64px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .pl-link { display: block; background: none; border: 0; padding: 7px 0; font: 600 13px var(--font-body); color: var(--accent); cursor: pointer; text-align: left; }
+  .na-body .na-item { font-weight: 400; color: var(--text); }
+  .pl-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 14px 2px 4px; }
+  .pl-top .section-title { margin: 0; }
+  .pl-seg { display: flex; background: var(--surface2); border-radius: 10px; padding: 3px; }
+  .pl-seg button { min-height: 42px; padding: 0 11px; border: 0; border-radius: 8px; background: none; color: var(--text); font: 600 14px var(--font-body); white-space: nowrap; cursor: pointer; }
+  .pl-seg button.on { background: var(--brand); color: #fff; }
+  .pl-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px 18px; align-items: start; }
+  @media (min-width: 900px) { .pl-grid.all { grid-template-columns: repeat(3, minmax(0,1fr)); } .pl-grid:not(.all) { max-width: 640px; } }
+  .pl-fig { padding: 14px; }
+  .pl-fig b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 42px; line-height: 1; color: var(--accent); }
+  .pl-fig span, .pl-note, .pl-sub { font-size: 13px; color: var(--muted); line-height: 1.4; }
+  .pl-fig span { display: block; margin-top: 4px; }
+  .pl-fig .pl-seg { display: inline-flex; margin-top: 12px; }
+  .pl-row { border-top: 1px solid var(--border); padding: 11px 14px; }
+  .pl-line { display: flex; align-items: center; gap: 12px; }
+  .pl-main { flex: 1; min-width: 0; }
+  .pl-name { background: none; border: 0; padding: 0; font: 600 14px/1.35 var(--font-body); color: var(--text); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+  .pl-name:hover { color: var(--accent); }
+  .pl-state { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .pl-state.bad { color: var(--red); } .pl-state.warn { color: var(--warn); }
+  .pl-step { display: flex; align-items: center; gap: 4px; }
+  .pl-step button { width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); color: var(--text); font-size: 20px; line-height: 1; cursor: pointer; }
+  .pl-step span { min-width: 26px; text-align: center; font-family: var(--font-mono); font-size: 14px; font-weight: 600; }
+  .pl-row details summary { cursor: pointer; font-size: 12px; color: var(--accent); padding: 6px 0 2px; width: fit-content; }
+  .pl-badge { flex: none; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 3px 8px; background: var(--surface2); color: var(--text); }
+  .pl-flag { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-top: 5px; }
+  .pl-val { font-family: var(--font-mono); font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .pl-foot { border-top: 1px solid var(--border); padding: 12px 14px; }
+  .pl-foot .btn { width: 100%; min-height: 44px; justify-content: center; }
+  .pl-foot .btn + .btn, .pl-foot .pl-note + .btn { margin-top: 8px; }
+
   /* PRICE TAGS */
   .tag-row { display:flex; align-items:center; gap:10px; padding:9px 12px; background:var(--surface2); border:1px solid var(--border); border-radius:6px; margin-bottom:6px; }
   .tag-row.on { border-color:var(--brand); }
@@ -671,9 +715,11 @@
   <div class="sum-grid" id="sumInvGrid"></div>
   <div class="sum-section-title">THIS MONTH</div>
   <div class="sum-grid" id="sumSalesGrid"></div>
+  <div class="sum-section-title">NEEDS ATTENTION</div>
+  <div id="sumAttention"></div>
   <div class="sum-section-title" style="display:flex;justify-content:space-between;align-items:center">
     <span>RUNNING LOW</span>
-    <span onclick="openReorderModal()" style="font-family:var(--font-mono);font-size:10px;color:var(--blue);cursor:pointer;letter-spacing:1px">FULL LIST →</span>
+    <span onclick="goPlan('reorder')" style="font-family:var(--font-mono);font-size:10px;color:var(--blue);cursor:pointer;letter-spacing:1px">FULL LIST →</span>
   </div>
   <div id="sumLowList"></div>
 </div>
@@ -793,6 +839,16 @@
   <!-- Sales log -->
   <div class="section-title" style="margin-top:8px">SALES LOG</div>
   <div id="salesList"></div>
+</div>
+
+<!-- PLAN VIEW: reorder, pricing and slow stock -->
+<div id="planView" class="view">
+  <div class="pl-top">
+    <div class="section-title">PLAN</div>
+    <div class="pl-seg" id="planTabs"></div>
+  </div>
+  <div class="pl-grid all" id="planGrid"></div>
+  <input type="file" id="refFileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleRefUpload(event)">
 </div>
 
 <!-- LOG VIEW -->
@@ -1407,29 +1463,13 @@
   </div>
 </div>
 
-<!-- REORDER MODAL -->
-<div class="modal-overlay" id="reorderModal">
-  <div class="modal" style="max-width:560px">
-    <button class="close-btn" onclick="hideModal('reorderModal')">✕</button>
-    <h2>🔄 REORDER LIST</h2>
-    <p style="font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-bottom:12px">Items at or below their low-stock alert level (archived items excluded).</p>
-    <div id="reorderList" style="max-height:320px;overflow-y:auto;margin-bottom:12px"></div>
-    <div class="modal-footer">
-      <button class="btn" onclick="copyReorderList()">📋 Copy as Text</button>
-      <button class="btn" onclick="exportReorderCSV()">⬇ CSV</button>
-      <div style="flex:1"></div>
-      <button class="btn primary" onclick="hideModal('reorderModal')">Done</button>
-    </div>
-  </div>
-</div>
-
 <!-- BOTTOM TAB BAR -->
 <nav id="bottomTabs">
   <button class="tab-btn" data-tab="summary" onclick="switchView('summary', this)"><span class="tab-ico">▦</span><span class="tab-lbl">Summary</span></button>
   <button class="tab-btn active" data-tab="dashboard" onclick="invFilter='';switchView('dashboard', this);renderTable()"><span class="tab-ico">▣</span><span class="tab-lbl">Inventory</span></button>
   <button class="tab-btn" data-tab="scan" onclick="switchView('scan', this)"><span class="tab-ico">⬚</span><span class="tab-lbl">Scan</span></button>
   <button class="tab-btn" data-tab="sales" onclick="switchView('sales', this)"><span class="tab-ico">$</span><span class="tab-lbl">Sales</span></button>
-  <button class="tab-btn" data-tab="log" onclick="switchView('log', this)"><span class="tab-ico">≣</span><span class="tab-lbl">Log</span></button>
+  <button class="tab-btn" data-tab="plan" onclick="planTab='all';switchView('plan', this)"><span class="tab-ico">▤</span><span class="tab-lbl">Plan</span></button>
 </nav>
 
 <!-- FLOATING ADD BUTTON -->
@@ -1452,7 +1492,7 @@
     <div class="sheet-item" onclick="closeMoreSheet();goInventory('noupc')"><span class="si-ico">🔍</span><div>Items without a UPC<div class="si-sub">See what still needs a barcode</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openUncategorized()"><span class="si-ico">🗂</span><div>Uncategorized items<div class="si-sub">See what still needs a category</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openFflList()"><span class="si-ico">📜</span><div>FFL dealers<div class="si-sub">Transfer dealers, licence copies, expirations</div></div></div>
-    <div class="sheet-item" onclick="closeMoreSheet();openReorderModal()"><span class="si-ico">🔄</span><div>Reorder list<div class="si-sub">Items running low</div></div></div>
+    <div class="sheet-item" onclick="closeMoreSheet();switchView('log')"><span class="si-ico">≣</span><div>Transaction log<div class="si-sub">Stock in, out and adjustments</div></div></div>
     <div class="sheet-divider"></div>
     <div class="sheet-item" onclick="closeMoreSheet();toggleTheme()"><span class="si-ico" id="sheetThemeIco">🌙</span><div><span id="sheetThemeLabel">Light mode</span><div class="si-sub" id="sheetThemeSub">Following phone setting</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();toggleGroupView()"><span class="si-ico">📂</span><div>Group by category<div class="si-sub" id="sheetGroupSub">Off</div></div></div>
@@ -1485,7 +1525,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.20.0';
+const APP_VERSION = '3.21.0';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -1524,6 +1564,10 @@ const DB = {
         noReorder: !!i.noReorder,
         noUpc: !!i.noUpc && !itemCodes(i).length, // marked "never has a UPC"; gaining a barcode clears it
         // Price tags already printed for units on hand (sold units take their tag with them)
+        // Reference prices from the last price file import
+        map: Number(i.map) || 0,
+        online: Number(i.online) || 0,
+        refAt: String(i.refAt || ''),
         tagQty: Math.max(0, Math.min(Number(i.tagQty) || 0, Math.max(0, Number(i.qty) || 0))),
         tagPrice: Number(i.tagPrice) || 0,
         tagAt: String(i.tagAt || ''),
@@ -1544,7 +1588,7 @@ let adjItemId=null, scanItemId=null, adjType='in', adjCount=1, sortCol='name', s
 let html5QrScanner = null;
 
 // ─── VIEWS ────────────────────────────────────────────────────────────────────
-const VIEW_IDS = ['summary', 'dash', 'scan', 'log', 'sales'];
+const VIEW_IDS = ['summary', 'dash', 'scan', 'log', 'sales', 'plan'];
 
 // ─── BACK BUTTON ──────────────────────────────────────────────────────────────
 // Each page change (and filter like "Low stock") is a browser history step, so the phone's
@@ -1620,6 +1664,7 @@ function switchView(v, btn) {
   if (v === 'dashboard') { renderStats(); renderTable(); }
   else if (v === 'summary') renderSummary();
   else if (v === 'log') renderLog();
+  else if (v === 'plan') renderPlan();
   else if (v === 'sales') setSalesRange('month');
   else if (v === 'scan') initScanner();
 
@@ -1713,6 +1758,8 @@ function renderSummary() {
   document.getElementById('sumLowList').innerHTML = lowList.length ? lowList.map(i =>
     `<div class="sum-low-row clickable" onclick="openEditModal('${i.id}')"><div class="slr-name">${esc(i.name)}</div><div class="slr-qty">${i.qty} left ›</div></div>`
   ).join('') : '<div style="color:var(--green);font-family:var(--font-mono);font-size:12px;padding:8px 2px">✓ Everything is well stocked</div>';
+
+  renderAttention();
 
   // Drive setup banner
   const sb = document.getElementById('setupBannerSum');
@@ -2013,7 +2060,13 @@ function confirmAdj() {
 }
 
 // ─── STATS ────────────────────────────────────────────────────────────────────
+// Item and sales changes can come from a pop-up, Undo or Drive while Summary or Plan is showing
+function refreshOpenView() {
+  if (document.getElementById('summaryView').classList.contains('active')) renderSummary();
+  if (document.getElementById('planView').classList.contains('active')) renderPlan();
+}
 function renderStats() {
+  refreshOpenView();
   const items = DB.items.filter(i => !i.archived);
   const archived = DB.items.filter(i => i.archived).length;
   const low = items.filter(i => i.qty>0 && isLowItem(i)).length;
@@ -2075,6 +2128,8 @@ function renderTable() {
   else if (invFilter === 'value') items = items.filter(i => i.qty > 0);
   else if (invFilter === 'noupc') items = items.filter(needsUpc);
   else if (invFilter === 'neverupc') items = items.filter(i => i.noUpc);
+  else if (invFilter === 'nocost') items = items.filter(i => inUse(i) && !(i.cost > 0));
+  else if (invFilter === 'noprice') items = items.filter(i => inUse(i) && !(i.price > 0));
   const fb = document.getElementById('invFilterBar');
   if (fb) { fb.style.display = invFilter ? 'flex' : 'none'; fb.querySelector('span').textContent = (INV_FILTERS[invFilter] || '') + ' · ' + items.length + ' item' + (items.length === 1 ? '' : 's'); }
   renderNoUpcSwitch();
@@ -2193,7 +2248,7 @@ function priceHistHTML(item) {
 
 // ─── INVENTORY STATUS FILTER (from the Summary cards) ────────────────────────
 let invFilter = '';
-const INV_FILTERS = { low: 'Low stock', out: 'Out of stock', value: 'In stock, by value', noupc: 'No UPC', neverupc: 'Never has a UPC' };
+const INV_FILTERS = { low: 'Low stock', out: 'Out of stock', value: 'In stock, by value', noupc: 'No UPC', neverupc: 'Never has a UPC', nocost: 'No cost saved', noprice: 'No sell price' };
 function goInventory(f) {
   invFilter = f || '';
   showArchived = false; activeChipCat = 'all';
@@ -2426,7 +2481,7 @@ function saveItem() {
   const data={name,brand,barcode:document.getElementById('fBarcode').value.trim(),category:document.getElementById('fCategory').value.trim(),qty,lowStock:lowFromInput(document.getElementById('fLow').value.trim()),noReorder:document.getElementById('fNoReorder').checked,noUpc:document.getElementById('fNoUpc').checked,cost:parseFloat(document.getElementById('fCost').value)||0,price:parseFloat(document.getElementById('fPrice').value)||0,notes:document.getElementById('fNotes').value.trim()};
   if(!data.barcode&&formAlts.length) data.barcode=formAlts[0]; // main barcode cleared: the next one takes over
   data.altBarcodes=cleanAlts(data.barcode,formAlts);
-  if(editId){const idx=items.findIndex(i=>i.id===editId);if(idx!==-1){const was=items[idx];data.nameWas=was.nameWas||(was.brand!==brand&&was.name.toLowerCase()!==name.toLowerCase()?was.name:'');data.id=editId;data.archived=!!items[idx].archived;data.tagQty=items[idx].tagQty;data.tagPrice=items[idx].tagPrice;data.tagAt=items[idx].tagAt;data.priceHist=items[idx].priceHist||[];recordPriceChange(data,data.cost,data.price,'Edit',items[idx]);items[idx]=data;}}
+  if(editId){const idx=items.findIndex(i=>i.id===editId);if(idx!==-1){const was=items[idx];data.nameWas=was.nameWas||(was.brand!==brand&&was.name.toLowerCase()!==name.toLowerCase()?was.name:'');data.id=editId;data.archived=!!items[idx].archived;data.tagQty=items[idx].tagQty;data.tagPrice=items[idx].tagPrice;data.tagAt=items[idx].tagAt;data.priceHist=items[idx].priceHist||[];data.map=was.map;data.online=was.online;data.refAt=was.refAt;recordPriceChange(data,data.cost,data.price,'Edit',items[idx]);items[idx]=data;}}
   else{data.id='item_'+Date.now();data.priceHist=(data.cost||data.price)?[{d:new Date().toISOString().slice(0,10),cost:data.cost,price:data.price,src:'Added'}]:[];items.push(data);}
   DB.items=items; closeModal(); renderTable();
   toast(editId?'Item updated':'Item added','success');
@@ -2578,6 +2633,7 @@ async function syncFromDrive() {
       if(data.sales) localStorage.setItem('lf_sales',JSON.stringify(data.sales));
       if(data.templates) localStorage.setItem('lf_templates',JSON.stringify(data.templates));
       if(data.ffls) localStorage.setItem('lf_ffls',JSON.stringify(data.ffls));
+      clearUnsaved();
       renderTable(); renderStats();
       if(document.getElementById('logView').classList.contains('active')) renderLog();
     } else { await saveToDrive(); }
@@ -2607,6 +2663,7 @@ async function saveToDrive(force=false) {
       } catch(e) { console.warn('Conflict check skipped:', e); }
     }
 
+    const unsavedAt=localStorage.getItem('lf_unsaved');
     const payload=JSON.stringify({items:DB.items,log:DB.log,sales:SDB.sales,templates:TDB.templates,ffls:FFLDB.ffls,updated:new Date().toISOString(),version:APP_VERSION});
     if(fileId) {
       await gapi.client.request({path:`https://www.googleapis.com/upload/drive/v3/files/${fileId}`,method:'PATCH',params:{uploadType:'media'},headers:{'Content-Type':'application/json'},body:payload});
@@ -2617,6 +2674,7 @@ async function saveToDrive(force=false) {
     }
     DB.lastSync=new Date().toISOString(); updateSyncUI('connected');
     localStorage.removeItem('lf_pending_sync');
+    if (localStorage.getItem('lf_unsaved') === unsavedAt) clearUnsaved(); // a change made during the save still counts
     runDailyBackup(payload);
   } catch(e){console.error('Save error:',e);updateSyncUI('error');}
 }
@@ -2653,7 +2711,12 @@ window.addEventListener('online', () => {
   }
 });
 window.addEventListener('offline', () => updateSyncUI('error'));
+// Marks changes that have not reached Drive yet. Cleared by a save, or by loading Drive's copy.
+function markUnsaved() { try { localStorage.setItem('lf_unsaved', String(Date.now())); } catch (e) {} }
+function clearUnsaved() { localStorage.removeItem('lf_unsaved'); refreshOpenView(); }
+function driveConnected() { try { return !!(typeof gapi !== 'undefined' && gapi.client && gapi.client.getToken()); } catch (e) { return false; } }
 function scheduleSyncSave() {
+  markUnsaved();
   try { if(!(typeof gapi !== 'undefined' && gapi.client && gapi.client.getToken())) return; } catch(e) { return; }
   clearTimeout(syncTimeout); syncTimeout=setTimeout(()=>saveToDrive(),3000);
 }
@@ -3274,7 +3337,7 @@ function closePdfModal() {
 // ─── FFL DEALERS (saved list + licence copies in Google Drive) ──────────────
 const FFLDB = {
   get ffls() { try { return JSON.parse(localStorage.getItem('lf_ffls')||'[]'); } catch { return []; } },
-  set ffls(v) { localStorage.setItem('lf_ffls', JSON.stringify(v)); scheduleSyncSave(); }
+  set ffls(v) { localStorage.setItem('lf_ffls', JSON.stringify(v)); scheduleSyncSave(); refreshOpenView(); }
 };
 const FFL_FOLDER = 'Lakeview FFL copies';
 let fflReturnTo = null, fflPendingFile = null;
@@ -5162,44 +5225,256 @@ function priceLinksHTML(i) {
   return `<div class="price-links"><span class="price-cost">${cost ? 'Your cost $' + cost.toFixed(2) : 'No cost on file'}</span>${links}</div>`;
 }
 
-// ─── REORDER LIST ─────────────────────────────────────────────────────────────
-function getReorderItems() {
-  return DB.items.filter(isLowItem);
+// ─── NEEDS ATTENTION (Summary) ────────────────────────────────────────────────
+// Items without a UPC are left out on purpose: that list only opens from the ⋯ menu.
+function inUse(i) { return !i.archived && (i.qty > 0 || alertsOn(i)); }
+function renderAttention() {
+  const items = DB.items.filter(i => !i.archived);
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const pick = f => items.filter(f).sort(byName);
+  const itemLine = extra => i => `<button class="pl-link na-item" onclick="openEditModal('${esc(i.id)}')">${esc(i.name)}${extra ? ' · ' + extra(i) : ''}</button>`;
+  const row = (list, tone, label, line, act, actLabel) => {
+    if (!list.length) return '';
+    return `<details class="na-row"><summary><span class="na-n ${tone}">${list.length}</span>${label}</summary><div class="na-body">
+      ${list.slice(0, 5).map(line).join('')}${list.length > 5 ? `<div>and ${list.length - 5} more</div>` : ''}
+      <button class="pl-link" onclick="${act}">${actLabel} →</button></div></details>`;
+  };
+  const expired = FFLDB.ffls.filter(f => fflExpState(f.exp) === 'bad').sort(byName);
+  const first = row(pick(i => i.qty <= 0 && alertsOn(i)), 'bad', 'Out of stock', itemLine(), "goPlan('reorder')", 'Open Reorder')
+    + row(pick(i => i.qty > 0 && isLowItem(i)), 'warn', 'Running low', itemLine(i => i.qty + ' left'), "goPlan('reorder')", 'Open Reorder')
+    + row(expired, 'bad', 'FFL expired', f => `<button class="pl-link na-item" onclick="openFflEdit('${esc(f.id)}')">${esc(f.name)} · expired ${esc(f.exp)}</button>`, 'openFflList()', 'Open FFL dealers')
+    + unsavedRow();
+  const later = row(pick(i => inUse(i) && !(i.cost > 0)), '', 'No cost saved', itemLine(), "goInventory('nocost')", 'Open these items')
+    + row(pick(i => inUse(i) && !(i.price > 0)), '', 'No sell price', itemLine(), "goInventory('noprice')", 'Open these items')
+    + row(pick(isUncat), '', 'No category', itemLine(), 'openUncategorized()', 'Set categories')
+    + row(pick(i => i.price > 0 && tagsNeeded(i) > 0), '', 'Price tags to print', itemLine(i => tagsNeeded(i) + (tagsNeeded(i) === 1 ? ' tag' : ' tags')), 'openTagModal()', 'Print tags');
+  const el = document.getElementById('sumAttention');
+  const open = [...el.querySelectorAll('details[open] summary')].map(x => x.lastChild.textContent);
+  el.innerHTML = (first ? `<div class="pl-card"><div class="na-head">Do first</div>${first}</div>` : '')
+    + (later ? `<div class="pl-card"><div class="na-head">Clean up when you have time</div>${later}</div>` : '')
+    || '<div style="color:var(--green);font-size:13px;padding:8px 2px">✓ Nothing needs attention</div>';
+  el.querySelectorAll('summary').forEach(x => { if (open.includes(x.lastChild.textContent)) x.parentNode.open = true; });
 }
-function openReorderModal() {
-  const items = getReorderItems();
-  const el = document.getElementById('reorderList');
-  el.innerHTML = items.length ? items.map(i => {
-    const suggest = Math.max(lowLevel(i) * 3 - i.qty, 1);
-    return `<div style="padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;margin-bottom:6px"><div style="display:flex;align-items:center;gap:10px">
-      <div style="flex:1;min-width:0">
-        <div style="font-size:13px;font-weight:600">${esc(i.name)}</div>
-        <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">${i.barcode?'UPC: '+i.barcode+' · ':''}On hand: ${i.qty} · Alert at: ${lowLevel(i)}</div>
-      </div>
-      <div style="font-family:var(--font-mono);font-size:11px;color:var(--accent);white-space:nowrap">order ~${suggest}</div>
-    </div>
-    ${priceLinksHTML(i)}</div>`;
-  }).join('') : '<div style="text-align:center;padding:30px;color:var(--green);font-family:var(--font-mono);font-size:12px">✓ Everything is above its low-stock level</div>';
-  showModal('reorderModal');
+// Reconnecting loads Drive's copy over this device, so while disconnected the safe step is a backup, not a sync.
+function unsavedRow() {
+  const at = Number(localStorage.getItem('lf_unsaved'));
+  if (!at || !DB.clientId || document.getElementById('syncPill').classList.contains('syncing')) return '';
+  const on = driveConnected();
+  if (on && Date.now() - at < 15000) return ''; // the automatic save is about to run
+  return `<details class="na-row"><summary><span class="na-n warn">!</span>Changes not saved to Drive</summary><div class="na-body">
+    ${on ? 'The last save did not go through.' : 'Drive is not connected. Connecting loads the copy in Drive over what is on this device, so export a backup first.'}
+    <button class="pl-link" onclick="${on ? 'saveToDrive()' : 'exportExcel()'}">${on ? 'Save to Drive now' : 'Export to Excel'} →</button></div></details>`;
+}
+
+// ─── PLAN PAGE ────────────────────────────────────────────────────────────────
+const PLAN_TABS = [['all', 'All'], ['reorder', 'Reorder'], ['pricing', 'Pricing'], ['slow', 'Slow stock']];
+const SALES_DAYS = 90, THIN_MARGIN = 0.10, ONLINE_OVER = 1.05, COST_UP_DAYS = 90, PLAN_ROWS = 10;
+let planTab = 'all', slowDays = 90, planMore = new Set();
+let planQty = {}; // itemId -> order quantity changed by hand
+function goPlan(tab) { planTab = tab || 'all'; switchView('plan', document.querySelector('#bottomTabs [data-tab=plan]')); }
+function setPlanTab(tab) { planTab = tab; renderPlan(); }
+function setSlowDays(d) { slowDays = d; renderPlan(); }
+function showPlanMore(k) { planMore.add(k); renderPlan(); }
+function daysAgo(d) {
+  const t = typeof d === 'number' ? d : new Date(String(d).length === 10 ? d + 'T12:00:00' : d).getTime();
+  return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 864e5)) : null;
+}
+// Items made in the app carry the time they were added in their id
+function addedDaysAgo(i) { const m = String(i.id).match(/^item_(1\d{12})(?!\d)/); return m ? daysAgo(Number(m[1])) : null; }
+// Per item: units sold in the last 90 days, monthly rate, and days since the last sale
+function salesStats() {
+  const by = {}, sales = SDB.sales;
+  const ages = sales.map(s => daysAgo(s.date || s.ts)).filter(d => d !== null);
+  const history = ages.length ? Math.max(...ages) : 0; // how long sales have been recorded at all
+  sales.forEach(s => {
+    const d = daysAgo(s.date || s.ts); if (d === null) return;
+    const r = by[s.itemId] = by[s.itemId] || { units: 0, last: d, first: d };
+    if (d < SALES_DAYS) r.units += Number(s.qty) || 0;
+    r.last = Math.min(r.last, d); r.first = Math.max(r.first, d);
+  });
+  return i => {
+    const r = by[i.id] || { units: 0, last: null, first: 0 }, added = addedDaysAgo(i);
+    // Count only the days the item could have sold, but at least 30 so one early sale is not a trend
+    const days = Math.min(SALES_DAYS, Math.max(30, r.first, Math.min(history, added === null ? history : added)));
+    return { units: r.units, last: r.last, added, rate: r.units / days * 30 };
+  };
+}
+
+// Reorder: everything at its low stock alert, plus items that will run out within two weeks
+function getReorderItems() {
+  const stats = salesStats();
+  return DB.items.filter(alertsOn).map(i => {
+    const st = stats(i), left = st.rate > 0 ? i.qty / st.rate * 30 : null;
+    // Enough for the next month of sales on top of the alert level
+    return { i, st, left, suggest: Math.max(1, Math.ceil(st.rate + lowLevel(i) - i.qty)) };
+  }).filter(r => isLowItem(r.i) || (r.left !== null && r.left <= 14))
+    .sort((a, b) => (a.i.qty > 0) - (b.i.qty > 0) || (a.left ?? 1e9) - (b.left ?? 1e9) || b.st.rate - a.st.rate || a.i.name.localeCompare(b.i.name));
+}
+function orderQty(r) { return planQty[r.i.id] ?? r.suggest; }
+function orderTotalHTML(rows) {
+  const lines = rows.filter(r => orderQty(r) > 0), noCost = lines.filter(r => !(r.i.cost > 0)).length;
+  return `<b>${money2(lines.reduce((s, r) => s + orderQty(r) * r.i.cost, 0))}</b><span>Estimated cost of this order at your last costs${noCost ? `. ${noCost} item${noCost === 1 ? ' has' : 's have'} no cost, so the real total is higher` : ''}.</span>`;
+}
+function stepOrder(id, by) {
+  const rows = getReorderItems(), r = rows.find(x => x.i.id === id); if (!r) return;
+  planQty[id] = Math.max(0, orderQty(r) + by);
+  document.getElementById('pq_' + id).textContent = planQty[id];
+  document.getElementById('orderTotal').innerHTML = orderTotalHTML(rows);
 }
 function copyReorderList() {
-  const items = getReorderItems();
+  const rows = getReorderItems().filter(r => orderQty(r) > 0);
+  if (!rows.length) { toast('Nothing to order', 'error'); return; }
   const text = 'REORDER LIST — ' + new Date().toLocaleDateString() + '\n\n' +
-    items.map(i => `${i.name}${i.barcode?' (UPC '+i.barcode+')':''} — on hand: ${i.qty}, suggest: ${Math.max(lowLevel(i)*3-i.qty,1)}`).join('\n');
-  navigator.clipboard.writeText(text).then(()=>toast('Copied to clipboard','success')).catch(()=>toast('Copy failed','error'));
+    rows.map(r => `${orderQty(r)} x ${r.i.name}${r.i.barcode ? ' (UPC ' + r.i.barcode + ')' : ''}`).join('\n');
+  navigator.clipboard.writeText(text).then(() => toast('Order list copied', 'success')).catch(() => toast('Copy failed', 'error'));
 }
 function exportReorderCSV() {
-  const items = getReorderItems();
-  const rows = [['Name','Barcode','On Hand','Low Stock Alert','Suggested Order','Last Cost']];
-  items.forEach(i => rows.push([i.name, i.barcode||'', i.qty, lowLevel(i), Math.max(lowLevel(i)*3-i.qty,1), i.cost||'']));
-  const csv = rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
-  const a = document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
-  a.download='reorder-list-'+new Date().toISOString().slice(0,10)+'.csv'; a.click();
-  toast('Reorder CSV exported','success');
+  const rows = [['Name','Barcode','On Hand','Low Stock Alert','Sold per Month','Order','Last Cost']];
+  getReorderItems().filter(r => orderQty(r) > 0).forEach(r => rows.push([r.i.name, r.i.barcode, r.i.qty, lowLevel(r.i), r.st.rate.toFixed(1), orderQty(r), r.i.cost || '']));
+  const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
+  const a = document.createElement('a'); a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'reorder-list-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+  toast('Reorder CSV exported', 'success');
+}
+
+// Pricing: every reason an item's price deserves a look, worst first
+function priceFlags(i) {
+  const f = [], { cost, price } = i, margin = price > 0 ? (price - cost) / price : 0;
+  const keep = `You keep ${Math.round(margin * 100)}% at ${money2(price)}.`;
+  if (!(price > 0)) return f;
+  if (cost > 0 && price < cost) f.push({ rank: 0, tone: 'bad', tag: 'Below cost', text: `Sells for ${money2(price)}, costs ${money2(cost)}.` });
+  if (i.map > 0 && price < i.map - 0.004) f.push({ rank: 1, tone: 'warn', tag: 'Below MAP', text: `Your price is ${money2(price)}. MAP is ${money2(i.map)}.` });
+  if (cost > 0 && price >= cost && margin < THIN_MARGIN) f.push({ rank: 2, tone: 'bad', tag: 'Thin margin', text: `Costs ${money2(cost)}. ${keep}` });
+  const h = i.priceHist;
+  for (let k = h.length - 1; k > 0; k--) {
+    const was = Number(h[k-1].cost) || 0;
+    if (!h[k].d || daysAgo(h[k].d) > COST_UP_DAYS) break;
+    if (Number(h[k].cost) === was) continue;
+    if (was > 0 && cost > was && price <= (Number(h[k-1].price) || 0)) f.push({ rank: 3, tone: 'warn', tag: 'Cost up', text: `Cost went from ${money2(was)} to ${money2(cost)}. ${keep}` });
+    break; // only the latest cost change matters
+  }
+  if (i.online > 0 && price > i.online * ONLINE_OVER) f.push({ rank: 4, tone: '', tag: 'Above online', text: `Your price is ${money2(price)}. Online is about ${money2(i.online)}.` });
+  return f;
+}
+
+// Slow stock: in stock, and neither sold nor added within the chosen number of days
+function getSlowItems() {
+  const stats = salesStats(), got = {};
+  DB.log.forEach(l => { if (l.dir === 'in') { const d = daysAgo(l.ts); if (d !== null) got[l.itemId] = Math.min(got[l.itemId] ?? d, d); } });
+  const slow = [], unknown = [];
+  DB.items.filter(i => !i.archived && i.qty > 0).forEach(i => {
+    const st = stats(i), known = [st.last, st.added, got[i.id] ?? null].filter(d => d !== null);
+    if (!known.length) { unknown.push(i); return; }
+    const idle = Math.min(...known);
+    if (idle >= slowDays) slow.push({ i, last: st.last, idle, value: i.qty * i.cost });
+  });
+  return { unknown, slow: slow.sort((a, b) => b.value - a.value || b.idle - a.idle) };
+}
+
+function planRows(key, list, html) {
+  const all = planMore.has(key) || list.length <= PLAN_ROWS;
+  return (all ? list : list.slice(0, PLAN_ROWS)).map(html).join('') +
+    (all ? '' : `<div class="pl-foot"><button class="btn" onclick="showPlanMore('${key}')">Show all ${list.length}</button></div>`);
+}
+function renderPlan() {
+  const nameBtn = i => `<button class="pl-name" onclick="openEditModal('${esc(i.id)}')">${esc(i.name)}</button>`;
+  const seg = (list, cur, fn) => list.map(([k, l]) => `<button class="${k === cur ? 'on' : ''}" aria-pressed="${k === cur}" onclick="${fn}(${typeof k === 'number' ? k : `'${k}'`})">${l}</button>`).join('');
+  const show = k => planTab === 'all' || planTab === k;
+  document.getElementById('planTabs').innerHTML = seg(PLAN_TABS, planTab, 'setPlanTab');
+  let html = '';
+
+  if (show('reorder')) {
+    const rows = getReorderItems();
+    html += `<section><div class="sum-section-title">REORDER</div><div class="pl-card">` + (rows.length ? `
+      <div class="pl-fig" id="orderTotal">${orderTotalHTML(rows)}</div>` + planRows('reorder', rows, r => {
+        const { i, st, left } = r, rate = st.rate >= 1 ? Math.round(st.rate) : st.rate > 0 ? 'under 1' : '';
+        const state = i.qty <= 0 ? ['bad', 'Out now'] : left === null ? ['', ''] : [left <= 14 ? 'warn' : '', `About ${Math.max(1, Math.round(left))} day${Math.round(left) > 1 ? 's' : ''} left${st.units < 3 ? ', rough guess' : ''}`];
+        return `<div class="pl-row"><div class="pl-line"><div class="pl-main">${nameBtn(i)}
+          <div class="pl-sub">${i.qty > 0 ? i.qty + ' left' : 'None left'} · ${rate ? 'sells ' + rate + ' a month' : 'none sold in ' + SALES_DAYS + ' days'}</div>
+          ${state[1] ? `<div class="pl-state ${state[0]}">${state[1]}</div>` : ''}</div>
+          <div class="pl-step"><button aria-label="Order one fewer" onclick="stepOrder('${esc(i.id)}',-1)">−</button><span id="pq_${esc(i.id)}">${orderQty(r)}</span><button aria-label="Order one more" onclick="stepOrder('${esc(i.id)}',1)">+</button></div></div>
+          <details><summary>Compare prices</summary>${priceLinksHTML(i)}</details></div>`;
+      }) + `<div class="pl-foot"><button class="btn primary" onclick="copyReorderList()">Copy order list</button><button class="btn" onclick="exportReorderCSV()">Download CSV</button></div>`
+      : '<div class="pl-fig"><span>✓ Nothing to reorder right now.</span></div>') + '</div></section>';
+  }
+
+  if (show('pricing')) {
+    const items = DB.items.filter(inUse), refDates = items.map(i => i.refAt).filter(Boolean).sort();
+    const rows = items.map(i => ({ i, f: priceFlags(i) })).filter(r => r.f.length).sort((a, b) => a.f[0].rank - b.f[0].rank || a.i.name.localeCompare(b.i.name));
+    const last = refDates.length ? new Date(refDates[refDates.length - 1] + 'T12:00:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : '';
+    html += `<section><div class="sum-section-title">PRICING</div><div class="pl-card">
+      <div class="pl-fig"><b>${rows.length}</b><span>${rows.length === 1 ? 'Item with a price' : 'Items with prices'} to look at</span></div>` +
+      planRows('pricing', rows, r => `<div class="pl-row">${nameBtn(r.i)}${r.f.map(f => `<div class="pl-flag"><span class="pl-sub">${f.text}</span><span class="pl-badge ${f.tone}">${f.tag}</span></div>`).join('')}</div>`) +
+      `<div class="pl-foot"><div class="pl-note">${last ? 'MAP and online prices last imported ' + esc(last) + '.' : 'Import a price file to also see items below MAP or above online prices.'}</div>
+      <button class="btn" onclick="document.getElementById('refFileInput').click()">Import MAP and online prices</button></div></div></section>`;
+  }
+
+  if (show('slow')) {
+    const { slow, unknown } = getSlowItems(), tied = slow.reduce((s, r) => s + r.value, 0);
+    const total = DB.items.filter(i => !i.archived).reduce((s, i) => s + i.qty * i.cost, 0);
+    html += `<section><div class="sum-section-title">SLOW STOCK</div><div class="pl-card">
+      <div class="pl-fig"><b>${money2(tied)}</b><span>Tied up in ${slow.length} item${slow.length === 1 ? '' : 's'}${total > 0 ? ', ' + Math.round(tied / total * 100) + '% of your inventory' : ''}</span>
+      <div class="pl-seg">${seg([[90, '90+ days'], [180, '180+ days']], slowDays, 'setSlowDays')}</div></div>` +
+      planRows('slow', slow, r => `<div class="pl-row"><div class="pl-line"><div class="pl-main">${nameBtn(r.i)}
+        <div class="pl-sub">${r.i.qty} on hand · ${r.last !== null ? 'last sold ' + r.last + ' days ago' : 'no sales, added ' + r.idle + ' days ago'}</div></div>
+        <div class="pl-val">${r.i.cost > 0 ? money2(r.value) : 'No cost'}</div></div></div>`) +
+      (unknown.length ? `<div class="pl-foot"><div class="pl-note">${unknown.length} more item${unknown.length === 1 ? ' has' : 's have'} no sales and no date added, so ${unknown.length === 1 ? 'it is' : 'they are'} not judged here.</div></div>` : '') + '</div></section>';
+  }
+
+  const grid = document.getElementById('planGrid');
+  grid.className = 'pl-grid' + (planTab === 'all' ? ' all' : '');
+  grid.innerHTML = html;
+}
+
+// ─── MAP AND ONLINE PRICE IMPORT ──────────────────────────────────────────────
+// Reads any tab with a UPC or item column plus a MAP and/or online price column. The prices are kept
+// with the items (this device and the owner's Drive), never in the app's own files.
+function readRefPrices(wb) {
+  const out = [], num = v => Number(String(v ?? '').replace(/[^0-9.]/g, '')) || 0;
+  wb.SheetNames.forEach(n => {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: true });
+    const h = (rows[0] || []).map(c => String(c).trim().toLowerCase());
+    const col = re => h.findIndex(c => re.test(c));
+    const upc = col(/^(upc|barcode)\b/), name = col(/^(item|name|item name)$/), map = col(/^(crow )?map( price)?$/), online = col(/^(typical )?online( price)?$/);
+    if ((upc < 0 && name < 0) || (map < 0 && online < 0)) return;
+    rows.slice(1).forEach(r => {
+      const rec = { upc: String(r[upc] ?? '').trim(), name: String(r[name] ?? '').trim(), map: num(r[map]), online: num(r[online]) };
+      if ((rec.upc || rec.name) && (rec.map || rec.online)) out.push(rec);
+    });
+  });
+  return out;
+}
+function handleRefUpload(event) {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file || !excelReady()) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const recs = readRefPrices(XLSX.read(new Uint8Array(e.target.result), { type: 'array', raw: true }));
+      if (!recs.length) { toast('That file needs a UPC column and a MAP or Online Price column', 'error'); return; }
+      const items = DB.items, today = new Date(), hit = new Set(); let missed = 0;
+      const day = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+      recs.forEach(r => {
+        // The UPC decides; the name only counts when the row has no UPC
+        const it = r.upc ? items.find(i => itemHasCode(i, r.upc)) : items.find(i => i.name.toLowerCase() === r.name.toLowerCase());
+        if (!it) { missed++; return; }
+        if (r.map) it.map = r.map;
+        if (r.online) it.online = r.online;
+        it.refAt = day; hit.add(it.id);
+      });
+      if (!hit.size) { toast('None of those items are in your inventory', 'error'); return; }
+      pushUndo('MAP and online prices');
+      DB.items = items;
+      renderPlan();
+      toast('Prices updated for ' + hit.size + ' item' + (hit.size === 1 ? '' : 's') + (missed ? ' · ' + missed + ' not found' : ''), 'success');
+    } catch (err) { console.error(err); toast('Price import failed: ' + err.message, 'error'); }
+  };
+  reader.readAsArrayBuffer(file);
 }
 
 // ─── MODAL HELPERS ────────────────────────────────────────────────────────────
-const MODAL_IDS = ['catModal', 'itemModal','adjModal','driveModal','cartModal','templatesModal','templateBuildModal','saleModal','pdfModal','receiveModal','countModal','reorderModal','brandModal','xlsxReviewModal','tagModal','editSaleModal','fflListModal'];
+const MODAL_IDS = ['catModal', 'itemModal','adjModal','driveModal','cartModal','templatesModal','templateBuildModal','saleModal','pdfModal','receiveModal','countModal','brandModal','xlsxReviewModal','tagModal','editSaleModal','fflListModal'];
 
 function showModal(id) {
   MODAL_IDS.forEach(mid => {
@@ -5523,7 +5798,7 @@ async function applyUpdate() {
 setTimeout(checkForUpdate, 4000);
 window.addEventListener('focus', () => { setTimeout(checkForUpdate, 500); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(checkForUpdate, 500); });
-['summary','scan','log','sales'].forEach(id => {
+['summary','scan','log','sales','plan'].forEach(id => {
   const el = document.getElementById(id + 'View');
   if (el) el.style.cssText = 'display:none !important';
 });
