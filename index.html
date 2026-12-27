@@ -697,6 +697,11 @@
   <input type="file" id="pdfFileInput" accept=".pdf" style="display:none" onchange="handlePdfUpload(event)">
   <input type="file" id="csvFileInput" accept=".csv" style="display:none" onchange="handleCsvUpload(event)">
   <input type="file" id="xlsxFileInput" accept=".xlsx,.xls" style="display:none" onchange="handleExcelUpload(event)">
+  <div id="invTools" class="inv-tools" style="display:none"><button class="btn" id="selToggleBtn" onclick="toggleSelectMode()">☑ Select items</button></div>
+  <div id="selBar">
+    <div class="sb-top"><span id="selCount"></span><span><button onclick="selectAllShown()">Select all</button><button onclick="selClear()">Clear</button></span></div>
+    <div class="sb-btns"><button class="btn" onclick="toggleSelectMode()">Cancel</button><button class="btn primary" onclick="openCatModal()">Set category</button></div>
+  </div>
   <div id="invList" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-top:4px"></div>
 </div>
 
@@ -856,6 +861,17 @@
     <div class="form-group" style="margin-bottom:10px"><input id="linkSearch" placeholder="Search name, category or barcode…" autocomplete="off" oninput="renderLinkList()"></div>
     <div id="linkList" style="max-height:46vh;overflow-y:auto;border:1px solid var(--border);border-radius:8px"></div>
     <div class="modal-footer"><button class="btn" onclick="closeLinkModal()">Cancel</button></div>
+  </div>
+</div>
+
+<!-- SET CATEGORY MODAL (several selected items at once) -->
+<div class="modal-overlay" id="catModal">
+  <div class="modal" style="max-width:460px">
+    <button class="close-btn" onclick="hideModal('catModal')">✕</button>
+    <h2>SET CATEGORY</h2>
+    <div id="catModalInfo" style="font-size:13px;color:var(--muted);margin-bottom:14px"></div>
+    <div class="form-group"><label>Category</label><input id="bulkCat" placeholder="Tap one below or type a new one" autocomplete="off" oninput="renderBulkCatPick()"><div class="cat-pick" id="bulkCatPick"></div></div>
+    <div class="modal-footer"><button class="btn" onclick="hideModal('catModal')">Cancel</button><button class="btn primary" onclick="saveBulkCat()">Save category</button></div>
   </div>
 </div>
 
@@ -1434,6 +1450,7 @@
     <div class="sheet-item" onclick="closeMoreSheet();openTagModal()"><span class="si-ico">🏷</span><div>Print price tags<div class="si-sub">Shows what has been printed · label size</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openBrandModal()"><span class="si-ico">🔖</span><div>Set brands<div class="si-sub">Review suggested brands for your items</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();goInventory('noupc')"><span class="si-ico">🔍</span><div>Items without a UPC<div class="si-sub">See what still needs a barcode</div></div></div>
+    <div class="sheet-item" onclick="closeMoreSheet();openUncategorized()"><span class="si-ico">🗂</span><div>Uncategorized items<div class="si-sub">See what still needs a category</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openFflList()"><span class="si-ico">📜</span><div>FFL dealers<div class="si-sub">Transfer dealers, licence copies, expirations</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openReorderModal()"><span class="si-ico">🔄</span><div>Reorder list<div class="si-sub">Items running low</div></div></div>
     <div class="sheet-divider"></div>
@@ -1468,7 +1485,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.19.0';
+const APP_VERSION = '3.20.0';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -2051,7 +2068,8 @@ function renderTable() {
     codesText(i).includes(q) ||
     (i.category||'').toLowerCase().includes(q))
   );
-  if (activeChipCat !== 'all') items = items.filter(i => (i.category || '').toLowerCase() === activeChipCat.toLowerCase());
+  if (activeChipCat === UNCAT) items = items.filter(isUncat);
+  else if (activeChipCat !== 'all') items = items.filter(i => (i.category || '').toLowerCase() === activeChipCat.toLowerCase());
   if (invFilter === 'low') items = items.filter(i => i.qty > 0 && isLowItem(i));
   else if (invFilter === 'out') items = items.filter(i => i.qty === 0 && alertsOn(i));
   else if (invFilter === 'value') items = items.filter(i => i.qty > 0);
@@ -2068,13 +2086,15 @@ function renderTable() {
     return av<bv?-sortDir:av>bv?sortDir:0;
   });
   lastShownItems = items;
-  const tools = document.getElementById('invTools'); if (tools) tools.style.display = showArchived ? 'none' : '';
-  if (showArchived && selectMode) setSelectMode(false);
+  // Selecting is only offered on the Uncategorized list, to set a category for several items
+  const canSelect = activeChipCat === UNCAT && !showArchived;
+  if (!canSelect && selectMode) setSelectMode(false);
+  document.getElementById('invTools').style.display = canSelect && (items.length || selectMode) ? '' : 'none';
   const body = document.getElementById('invList');
   if (!items.length) {
     body.innerHTML = showArchived
       ? '<div class="empty"><div class="icon">🗄</div>No archived items</div>'
-      : '<div class="empty"><div class="icon">📦</div>' + (invFilter === 'noupc' && !q && activeChipCat === 'all' ? 'Nothing left on this list' : 'No items found') + '</div>';
+      : '<div class="empty"><div class="icon">📦</div>' + (invFilter === 'noupc' && !q && activeChipCat === 'all' ? 'Nothing left on this list' : activeChipCat === UNCAT && !q && !invFilter ? 'Every item has a category' : 'No items found') + '</div>';
     renderCatChips(); updateCatList(); renderStats();
     return;
   }
@@ -2106,6 +2126,9 @@ function renderTable() {
 
 // Active category chip filter
 let activeChipCat = 'all';
+// Chip key for items with no category. A category typed as "Uncategorized" counts as none.
+const UNCAT = '';
+function isUncat(i) { const c = (i.category || '').toLowerCase(); return !c || c === 'uncategorized'; }
 // Categories that differ only by capital letters ("mags" / "Mags") are one category.
 // The spelling kept: one with a capital letter, then the most used.
 let _catCanon = null, _catCanonSrc = null;
@@ -2125,9 +2148,11 @@ function canonCat(cat, all) {
 function renderCatChips() {
   const el = document.getElementById('catChips');
   if (!el) return;
-  const cats = [...new Set(DB.items.filter(i => !!i.archived === showArchived && i.category).map(i => i.category))].sort();
+  const shown = DB.items.filter(i => !!i.archived === showArchived);
+  const cats = [...new Set(shown.filter(i => !isUncat(i)).map(i => i.category))].sort();
+  const uncat = activeChipCat === UNCAT || shown.some(isUncat);
   const chip = (key, label) => `<div class="cat-chip ${activeChipCat.toLowerCase()===key.toLowerCase()?'active':''}" onclick="setChipCat('${esc(key).replace(/'/g,"\\'")}')">${esc(label)}</div>`;
-  el.innerHTML = chip('all','All') + cats.map(ca => chip(ca, ca)).join('');
+  el.innerHTML = chip('all','All') + (uncat ? chip(UNCAT, 'Uncategorized') : '') + cats.map(ca => chip(ca, ca)).join('');
 }
 function setChipCat(cat) {
   activeChipCat = cat;
@@ -2177,6 +2202,7 @@ function goInventory(f) {
   switchView('dashboard', document.querySelector('[data-tab=dashboard]'));
   renderTable();
 }
+function openUncategorized() { goInventory(''); setChipCat(UNCAT); document.getElementById('catChips').scrollLeft = 0; }
 function clearInvFilter() { invFilter = ''; navRecord('dashboard'); renderTable(); }
 
 // ─── ITEMS WITHOUT A UPC ─────────────────────────────────────────────────────
@@ -2207,7 +2233,7 @@ function setSelectMode(on) {
   document.body.classList.toggle('selecting', on);
   document.getElementById('selBar').classList.toggle('open', on);
   const b = document.getElementById('selToggleBtn');
-  b.classList.toggle('on', on); b.textContent = on ? '☑ Done' : '☑ Select';
+  b.classList.toggle('on', on); b.textContent = on ? '✕ Stop selecting' : '☑ Select items';
   updateSelBar();
 }
 function toggleSelectMode() { setSelectMode(!selectMode); renderTable(); }
@@ -2220,8 +2246,36 @@ function selClear() { selectedIds.clear(); renderTable(); updateSelBar(); }
 function updateSelBar() {
   const el = document.getElementById('selCount'); if (!el) return;
   const ids = [...selectedIds].filter(id => DB.items.some(i => i.id === id));
-  const units = ids.reduce((s, id) => { const i = DB.items.find(x => x.id === id); return s + (i && Number(i.price) > 0 ? Math.max(0, i.qty) : 0); }, 0);
-  el.textContent = ids.length + ' selected' + (ids.length ? ' · ' + units + ' units in stock' : '');
+  el.textContent = ids.length + ' selected';
+}
+function openCatModal() {
+  const n = DB.items.filter(i => selectedIds.has(i.id)).length;
+  if (!n) { toast('Select some items first', 'error'); return; }
+  document.getElementById('catModalInfo').textContent = 'For ' + n + ' selected item' + (n === 1 ? '' : 's') + '.';
+  document.getElementById('bulkCat').value = '';
+  renderBulkCatPick();
+  const el = document.getElementById('catModal'); el.style.display = 'flex'; el.classList.add('open'); navMarkOverlay();
+}
+function renderBulkCatPick() {
+  const cur = document.getElementById('bulkCat').value.trim().toLowerCase();
+  const box = document.getElementById('bulkCatPick');
+  const cats = [...new Set(DB.items.filter(i => !isUncat(i)).map(i => i.category))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  box.innerHTML = cats.map(c => `<button type="button" class="${c.toLowerCase() === cur ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  box.querySelectorAll('button').forEach(b => b.onclick = () => { document.getElementById('bulkCat').value = b.dataset.c; renderBulkCatPick(); });
+}
+function saveBulkCat() {
+  const items = DB.items, cat = canonCat(document.getElementById('bulkCat').value, items);
+  if (isUncat({ category: cat })) { toast('Pick or type a category', 'error'); return; }
+  const picked = items.filter(i => selectedIds.has(i.id));
+  if (!picked.length) { toast('Select some items first', 'error'); return; }
+  const what = picked.length + ' item' + (picked.length === 1 ? '' : 's');
+  pushUndo('Set category for ' + what);
+  picked.forEach(i => { i.category = cat; });
+  DB.items = items;
+  hideModal('catModal');
+  setSelectMode(false);
+  renderTable();
+  toast(what + ' set to ' + cat, 'success');
 }
 function presetFor(items, mode) {
   const p = {};
@@ -2237,7 +2291,7 @@ function printSelectedFromList(mode) {
   openTagModal(preset, (mode === 'stock' ? 'One tag per unit in stock' : 'One tag each') + ' for ' + items.length + ' selected' + (skipped ? ' · ' + skipped + ' skipped, no price' : ''));
 }
 function tagsForShown() {
-  const q = (document.getElementById('searchBox').value || '').trim() || (activeChipCat !== 'all' ? activeChipCat : '');
+  const q = (document.getElementById('searchBox').value || '').trim() || (activeChipCat === UNCAT ? 'Uncategorized' : activeChipCat !== 'all' ? activeChipCat : '');
   const items = lastShownItems.filter(i => !i.archived);
   if (!q) { openTagModal(null, 'Pick items, or filter the list by a category first'); return; }
   openTagModal(presetFor(items, 'one'), 'Showing "' + q + '": 1 each · tap Copies = stock for 1 per unit');
@@ -5145,7 +5199,7 @@ function exportReorderCSV() {
 }
 
 // ─── MODAL HELPERS ────────────────────────────────────────────────────────────
-const MODAL_IDS = ['itemModal','adjModal','driveModal','cartModal','templatesModal','templateBuildModal','saleModal','pdfModal','receiveModal','countModal','reorderModal','brandModal','xlsxReviewModal','tagModal','editSaleModal','fflListModal'];
+const MODAL_IDS = ['catModal', 'itemModal','adjModal','driveModal','cartModal','templatesModal','templateBuildModal','saleModal','pdfModal','receiveModal','countModal','reorderModal','brandModal','xlsxReviewModal','tagModal','editSaleModal','fflListModal'];
 
 function showModal(id) {
   MODAL_IDS.forEach(mid => {
