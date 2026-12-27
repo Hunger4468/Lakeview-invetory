@@ -573,6 +573,9 @@
   .inv-row.clickable:active { background: var(--surface2); }
   .inv-filter-bar { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 8px; padding: 8px 12px; background: rgba(106,155,220,0.12); border: 1px solid var(--brand); border-radius: 8px; font-family: var(--font-mono); font-size: 12px; color: var(--text); }
   .inv-filter-bar button { background: none; border: none; color: var(--accent); font-family: var(--font-mono); font-size: 12px; cursor: pointer; }
+  .inv-filter-bar > span { flex: 1; min-width: 0; }
+  .inv-filter-bar button { flex-shrink: 0; padding: 4px 0 4px 12px; }
+  .noupc-btn { width: 84px; padding: 8px 4px; font-size: 11px; line-height: 1.25; white-space: normal; justify-content: center; text-align: center; }
   .ph-wrap { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; }
   .ph-wrap summary { cursor: pointer; font-family: var(--font-mono); font-size: 11px; color: var(--muted); letter-spacing: 0.5px; }
   .ph-wrap[open] summary { margin-bottom: 8px; }
@@ -690,7 +693,7 @@
     <input class="search-box" id="searchBox" placeholder="🔍  Search brand, name, barcode, category…" oninput="renderTable()">
   </div>
   <div class="cat-chips" id="catChips"></div>
-  <div id="invFilterBar" class="inv-filter-bar" style="display:none"><span></span><button onclick="clearInvFilter()">✕ Show all</button></div>
+  <div id="invFilterBar" class="inv-filter-bar" style="display:none"><span></span><button id="noUpcSwitch" style="display:none"></button><button onclick="clearInvFilter()">✕ Show all</button></div>
   <input type="file" id="pdfFileInput" accept=".pdf" style="display:none" onchange="handlePdfUpload(event)">
   <input type="file" id="csvFileInput" accept=".csv" style="display:none" onchange="handleCsvUpload(event)">
   <input type="file" id="xlsxFileInput" accept=".xlsx,.xls" style="display:none" onchange="handleExcelUpload(event)">
@@ -806,13 +809,14 @@
     <div class="form-group"><label for="fBrand">Brand</label><input id="fBrand" list="brandOptions" placeholder="e.g. Magpul" autocomplete="off"><datalist id="brandOptions"></datalist></div>
     <div class="form-group"><label for="fName">Item Name *</label><input id="fName" placeholder="e.g. MBUS Rear Sight"></div>
     <div class="form-row">
-      <div class="form-group"><label>Barcode / UPC</label><input id="fBarcode" placeholder="012345678901"><div class="alt-codes" id="fAltCodes"></div></div>
+      <div class="form-group"><label>Barcode / UPC</label><input id="fBarcode" placeholder="012345678901" oninput="showNoUpcBox()"><div class="alt-codes" id="fAltCodes"></div></div>
       <div class="form-group"><label>Category</label><input id="fCategory" placeholder="Tap one below or type a new one" autocomplete="off" oninput="renderCatPick()"><div class="cat-pick" id="fCatPick"></div></div>
     </div>
     <div class="form-row">
       <div class="form-group"><label>Quantity *</label><input id="fQty" type="number" min="0" placeholder="0"></div>
       <div class="form-group"><label>Low Stock Alert</label><input id="fLow" type="number" min="0" placeholder="2"></div>
     </div>
+    <label class="noreorder-row" id="fNoUpcRow"><input type="checkbox" id="fNoUpc"><span>Never has a UPC <span class="nr-sub">Keeps it off the No UPC list.</span></span></label>
     <label class="noreorder-row"><input type="checkbox" id="fNoReorder"><span>Don't reorder <span class="nr-sub">Keeps it in inventory but never shows it on low stock or reorder lists. Setting the alert to 0 does the same.</span></span></label>
     <div class="form-row">
       <div class="form-group"><label>Cost ($)</label><input id="fCost" type="number" step="0.01" placeholder="0.00"></div>
@@ -1429,6 +1433,7 @@
     <div class="sheet-item" onclick="closeMoreSheet();openCountModal()"><span class="si-ico">🔢</span><div>Inventory count<div class="si-sub">Physical count + discrepancies</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openTagModal()"><span class="si-ico">🏷</span><div>Print price tags<div class="si-sub">Shows what has been printed · label size</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openBrandModal()"><span class="si-ico">🔖</span><div>Set brands<div class="si-sub">Review suggested brands for your items</div></div></div>
+    <div class="sheet-item" onclick="closeMoreSheet();goInventory('noupc')"><span class="si-ico">🔍</span><div>Items without a UPC<div class="si-sub">See what still needs a barcode</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openFflList()"><span class="si-ico">📜</span><div>FFL dealers<div class="si-sub">Transfer dealers, licence copies, expirations</div></div></div>
     <div class="sheet-item" onclick="closeMoreSheet();openReorderModal()"><span class="si-ico">🔄</span><div>Reorder list<div class="si-sub">Items running low</div></div></div>
     <div class="sheet-divider"></div>
@@ -1463,7 +1468,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.17.0';
+const APP_VERSION = '3.18.0';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -1500,6 +1505,7 @@ const DB = {
         notes: String(i.notes || ''),
         archived: !!i.archived,
         noReorder: !!i.noReorder,
+        noUpc: !!i.noUpc && !itemCodes(i).length, // marked "never has a UPC"; gaining a barcode clears it
         // Price tags already printed for units on hand (sold units take their tag with them)
         tagQty: Math.max(0, Math.min(Number(i.tagQty) || 0, Math.max(0, Number(i.qty) || 0))),
         tagPrice: Number(i.tagPrice) || 0,
@@ -1955,7 +1961,7 @@ function lookupBarcode(code) {
     scanNewCode = code;
     openAddModal();
     document.getElementById('modalTitle').textContent = 'NEW ITEM';
-    document.getElementById('fBarcode').value = code;
+    document.getElementById('fBarcode').value = code; showNoUpcBox();
     document.getElementById('fQty').value = '1';
     if (DB.items.length) document.getElementById('fLinkBanner').style.display = 'flex';
     toast('New barcode ' + code + ' · add the item', 'success');
@@ -2049,8 +2055,11 @@ function renderTable() {
   if (invFilter === 'low') items = items.filter(i => i.qty > 0 && isLowItem(i));
   else if (invFilter === 'out') items = items.filter(i => i.qty === 0 && alertsOn(i));
   else if (invFilter === 'value') items = items.filter(i => i.qty > 0);
+  else if (invFilter === 'noupc') items = items.filter(needsUpc);
+  else if (invFilter === 'neverupc') items = items.filter(i => i.noUpc);
   const fb = document.getElementById('invFilterBar');
   if (fb) { fb.style.display = invFilter ? 'flex' : 'none'; fb.querySelector('span').textContent = (INV_FILTERS[invFilter] || '') + ' · ' + items.length + ' item' + (items.length === 1 ? '' : 's'); }
+  renderNoUpcSwitch();
   if (invFilter === 'value') { items.sort((a,b) => b.qty*(b.cost||0) - a.qty*(a.cost||0)); }
   else items.sort((a,b) => {
     let av=a[sortCol]??'', bv=b[sortCol]??'';
@@ -2065,7 +2074,7 @@ function renderTable() {
   if (!items.length) {
     body.innerHTML = showArchived
       ? '<div class="empty"><div class="icon">🗄</div>No archived items</div>'
-      : '<div class="empty"><div class="icon">📦</div>No items found</div>';
+      : '<div class="empty"><div class="icon">📦</div>' + (invFilter === 'noupc' && !q && activeChipCat === 'all' ? 'Nothing left on this list' : 'No items found') + '</div>';
     renderCatChips(); updateCatList(); renderStats();
     return;
   }
@@ -2159,15 +2168,36 @@ function priceHistHTML(item) {
 
 // ─── INVENTORY STATUS FILTER (from the Summary cards) ────────────────────────
 let invFilter = '';
-const INV_FILTERS = { low: 'Low stock', out: 'Out of stock', value: 'In stock, by value' };
+const INV_FILTERS = { low: 'Low stock', out: 'Out of stock', value: 'In stock, by value', noupc: 'No UPC', neverupc: 'Never has a UPC' };
 function goInventory(f) {
   invFilter = f || '';
-  showArchived = false;
+  showArchived = false; activeChipCat = 'all';
+  document.getElementById('archivedBadge').style.display = 'none';
   const sb = document.getElementById('searchBox'); if (sb) sb.value = '';
   switchView('dashboard', document.querySelector('[data-tab=dashboard]'));
   renderTable();
 }
 function clearInvFilter() { invFilter = ''; navRecord('dashboard'); renderTable(); }
+
+// ─── ITEMS WITHOUT A UPC ─────────────────────────────────────────────────────
+// Only ever shown when opened from the ⋯ menu: no counts, badges or alerts elsewhere.
+function needsUpc(i) { return !i.noUpc && !itemCodes(i).length; }
+function renderNoUpcSwitch() {
+  const b = document.getElementById('noUpcSwitch');
+  const onList = invFilter === 'noupc';
+  b.style.display = onList || invFilter === 'neverupc' ? '' : 'none';
+  b.textContent = onList ? 'Never (' + DB.items.filter(i => !i.archived && i.noUpc).length + ')' : '‹ No UPC list';
+  b.onclick = () => goInventory(onList ? 'neverupc' : 'noupc');
+}
+function setNoUpc(id, on) {
+  const items = DB.items, item = items.find(i => i.id === id);
+  if (!item) return;
+  pushUndo('Never has a UPC: ' + item.name);
+  item.noUpc = on;
+  DB.items = items;
+  renderTable();
+  toast(item.name + (on ? ' marked as never having a UPC' : ' is back on the No UPC list'), 'success');
+}
 
 // ─── BULK SELECT + TAG SHORTCUTS ─────────────────────────────────────────────
 let selectMode = false, selectedIds = new Set(), lastShownItems = [];
@@ -2246,6 +2276,8 @@ function itemRowHTML(item) {
       ${item.archived
         ? `<button class="icon-btn" title="Restore" onclick="unarchiveItem('${item.id}')">↩</button>
            <button class="icon-btn del" title="Delete" onclick="deleteItem('${item.id}')">✕</button>`
+        : invFilter === 'noupc' ? `<button class="btn noupc-btn" onclick="setNoUpc('${item.id}',true)">Never has UPC</button>`
+        : invFilter === 'neverupc' ? `<button class="btn noupc-btn" onclick="setNoUpc('${item.id}',false)">Put back on list</button>`
         : `<button class="icon-btn" title="Adjust qty" onclick="openAdjModal('${item.id}')">±</button>
            <button class="icon-btn" title="Edit" onclick="openEditModal('${item.id}')">✎</button>
            <button class="icon-btn" title="Archive" onclick="archiveItem('${item.id}')">🗄</button>`}
@@ -2280,6 +2312,10 @@ let formAlts = []; // extra barcodes shown in the open item form; saved with Sav
 function renderFormAlts() {
   const box = document.getElementById('fAltCodes');
   box.innerHTML = formAlts.map((c, k) => `<button type="button" title="Remove this barcode" aria-label="Remove barcode ${esc(c)}" onclick="formAlts.splice(${k},1);renderFormAlts()">${esc(c)} ✕</button>`).join('');
+  showNoUpcBox();
+}
+function showNoUpcBox() {
+  document.getElementById('fNoUpcRow').style.display = document.getElementById('fBarcode').value.trim() || formAlts.length ? 'none' : '';
 }
 function openAddModal() {
   document.getElementById('modalTitle').textContent='ADD ITEM';
@@ -2289,6 +2325,7 @@ function openAddModal() {
   ['fBrand','fName','fBarcode','fCategory','fNotes'].forEach(id=>document.getElementById(id).value='');
   ['fQty','fLow','fCost','fPrice'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('fNoReorder').checked=false;
+  document.getElementById('fNoUpc').checked=false; showNoUpcBox();
   document.getElementById('fTagBtn').style.display='none';
   document.getElementById('fTagInfo').style.display='none';
   document.getElementById('fPriceHistWrap').style.display='none';
@@ -2309,6 +2346,7 @@ function openEditModal(id) {
   document.getElementById('fQty').value=item.qty;
   document.getElementById('fLow').value=lowLevel(item);
   document.getElementById('fNoReorder').checked=!!item.noReorder;
+  document.getElementById('fNoUpc').checked=item.noUpc; showNoUpcBox();
   document.getElementById('fCost').value=item.cost||'';
   document.getElementById('fPrice').value=item.price||'';
   document.getElementById('fNotes').value=item.notes||'';
@@ -2331,7 +2369,7 @@ function saveItem() {
   const items=DB.items;
   const editId=document.getElementById('editId').value;
   const brand=canonBrand(document.getElementById('fBrand').value,items), name=joinName(brand,itemName);
-  const data={name,brand,barcode:document.getElementById('fBarcode').value.trim(),category:document.getElementById('fCategory').value.trim(),qty,lowStock:lowFromInput(document.getElementById('fLow').value.trim()),noReorder:document.getElementById('fNoReorder').checked,cost:parseFloat(document.getElementById('fCost').value)||0,price:parseFloat(document.getElementById('fPrice').value)||0,notes:document.getElementById('fNotes').value.trim()};
+  const data={name,brand,barcode:document.getElementById('fBarcode').value.trim(),category:document.getElementById('fCategory').value.trim(),qty,lowStock:lowFromInput(document.getElementById('fLow').value.trim()),noReorder:document.getElementById('fNoReorder').checked,noUpc:document.getElementById('fNoUpc').checked,cost:parseFloat(document.getElementById('fCost').value)||0,price:parseFloat(document.getElementById('fPrice').value)||0,notes:document.getElementById('fNotes').value.trim()};
   if(!data.barcode&&formAlts.length) data.barcode=formAlts[0]; // main barcode cleared: the next one takes over
   data.altBarcodes=cleanAlts(data.barcode,formAlts);
   if(editId){const idx=items.findIndex(i=>i.id===editId);if(idx!==-1){const was=items[idx];data.nameWas=was.nameWas||(was.brand!==brand&&was.name.toLowerCase()!==name.toLowerCase()?was.name:'');data.id=editId;data.archived=!!items[idx].archived;data.tagQty=items[idx].tagQty;data.tagPrice=items[idx].tagPrice;data.tagAt=items[idx].tagAt;data.priceHist=items[idx].priceHist||[];recordPriceChange(data,data.cost,data.price,'Edit',items[idx]);items[idx]=data;}}
@@ -5143,10 +5181,10 @@ function exportExcel() {
   const wb = XLSX.utils.book_new();
 
   // --- Inventory sheet ---
-  const invHeader = ['ID','Brand','Name','Barcode','Category','Qty','Low Stock','Cost','Price','Notes','Archived','No Reorder','Other Barcodes'];
-  const invRows = DB.items.map(i => [i.id, i.brand, itemPart(i), i.barcode, i.category, i.qty, i.lowStock, i.cost, i.price, i.notes, i.archived ? 'Yes' : '', i.noReorder ? 'Yes' : '', i.altBarcodes.join(', ')]);
+  const invHeader = ['ID','Brand','Name','Barcode','Category','Qty','Low Stock','Cost','Price','Notes','Archived','No Reorder','Other Barcodes','Never Has UPC'];
+  const invRows = DB.items.map(i => [i.id, i.brand, itemPart(i), i.barcode, i.category, i.qty, i.lowStock, i.cost, i.price, i.notes, i.archived ? 'Yes' : '', i.noReorder ? 'Yes' : '', i.altBarcodes.join(', '), i.noUpc ? 'Yes' : '']);
   const invWs = XLSX.utils.aoa_to_sheet([invHeader, ...invRows]);
-  invWs['!cols'] = [{wch:22},{wch:18},{wch:36},{wch:16},{wch:16},{wch:7},{wch:10},{wch:9},{wch:9},{wch:30},{wch:9},{wch:11},{wch:30}];
+  invWs['!cols'] = [{wch:22},{wch:18},{wch:36},{wch:16},{wch:16},{wch:7},{wch:10},{wch:9},{wch:9},{wch:30},{wch:9},{wch:11},{wch:30},{wch:14}];
   XLSX.utils.book_append_sheet(wb, invWs, 'Inventory');
 
   // --- Sales sheet ---
@@ -5185,6 +5223,7 @@ function exportExcel() {
     ['• Archived: put "Yes" to hide an item from inventory, blank to keep it active.'],
     ['• No Reorder: put "Yes" to keep an item in inventory but off low stock and reorder lists. A Low Stock of 0 does the same.'],
     ['• Other Barcodes: extra barcodes that also scan as this item, separated by commas.'],
+    ['• Never Has UPC: put "Yes" to keep an item off the No UPC list.'],
     ['• Every import can be undone with the ↩ Undo button.'],
   ];
   const infoWs = XLSX.utils.aoa_to_sheet(info);
@@ -5249,6 +5288,7 @@ function handleExcelUpload(event) {
           archived: String(row['Archived']||'').trim().toLowerCase().startsWith('y')
         };
         if ('No Reorder' in row) rec.noReorder = String(row['No Reorder']||'').trim().toLowerCase().startsWith('y');
+        if ('Never Has UPC' in row) rec.noUpc = String(row['Never Has UPC']||'').trim().toLowerCase().startsWith('y');
         if ('Other Barcodes' in row) rec.altBarcodes = cleanAlts(rec.barcode, parseCodes(row['Other Barcodes']));
         if (id && byId[id]) {
           const tgt = newItems.find(x => x.id === id);
