@@ -528,6 +528,16 @@
   .brand-row input[type=text] { flex: 0 0 38%; font-weight: 400; }
   .brand-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--border); }
   label.brand-row { cursor: pointer; }
+  .pdf-row { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border-top: 1px solid var(--border); }
+  .pdf-row:first-child { border-top: 0; }
+  .pdf-row > input[type=checkbox] { width: 20px; height: 20px; margin-top: 8px; accent-color: var(--brand); flex-shrink: 0; }
+  .pdf-row > div { flex: 1; min-width: 0; }
+  .pdf-row .pdf-f { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pdf-row input[type=text] { flex: 3 1 240px; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font: 600 14px var(--font-body); padding: 8px 10px; }
+  .pdf-row input[type=text].pdf-b { flex: 1 1 120px; }
+  .pdf-row b { display: block; font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .pdf-row small { display: block; font: 400 11px var(--font-mono); color: var(--muted); margin-top: 5px; overflow-wrap: anywhere; }
+  .pdf-row.off > div { opacity: .5; }
   .brand-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; font-weight: 600; line-height: 1.3; }
   .brand-row small { display: block; font: 400 10px var(--font-mono); color: var(--muted); margin-top: 2px; }
   .brand-group input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--brand); flex-shrink: 0; }
@@ -1324,10 +1334,12 @@
     <h2>&#x1F4C4; IMPORT FROM PDF</h2>
     <div id="pdfStep1">
       <p style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.7">
-        Found <strong id="pdfRowCount" style="color:var(--accent)">0</strong> rows. Match each column to the right field, then click Import.
+        Found <strong id="pdfRowCount" style="color:var(--accent)">0</strong><span id="pdfIntro"></span>
       </p>
       <div id="pdfColumnMappers" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-bottom:16px"></div>
-      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;overflow:auto;max-height:240px;margin-bottom:16px">
+      <div id="pdfReview" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:6px;overflow:auto;max-height:52vh;margin-bottom:16px"></div>
+      <datalist id="pdfBrandOptions"></datalist>
+      <div id="pdfPreviewWrap" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;overflow:auto;max-height:240px;margin-bottom:16px">
         <table style="border:none;border-radius:0;font-size:12px;width:100%" id="pdfPreviewTable">
           <thead><tr id="pdfPreviewHead"></tr></thead>
           <tbody id="pdfPreviewBody"></tbody>
@@ -1339,7 +1351,7 @@
         </label>
         <div style="flex:1"></div>
         <button class="btn" onclick="closePdfModal()">Cancel</button>
-        <button class="btn primary" onclick="importPdfRows()">Import Items</button>
+        <button class="btn primary" id="pdfImportBtn" onclick="importPdfRows()">Import Items</button>
       </div>
     </div>
     <div id="pdfStep2" style="display:none;text-align:center;padding:20px 0">
@@ -1558,7 +1570,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.23.0';
+const APP_VERSION = '3.25.0';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -1954,13 +1966,29 @@ function fillBrandOptions() {
   document.getElementById('brandOptions').innerHTML = [...all.values()].sort((a, b) => a.localeCompare(b)).map(b => `<option value="${esc(b)}">`).join('');
 }
 
+// The first 6 digits of a UPC belong to its maker. If the items here that share them have one brand, that is it.
+function brandFromUpc(code, items) {
+  const pre = c => { c = String(c || '').trim(); return /^\d{11,13}$/.test(c) ? c.replace(/^0+/, '').padStart(12, '0').slice(0, 6) : ''; };
+  const p = pre(code); if (!p) return '';
+  const n = new Map();
+  items.forEach(i => { if (i.brand && itemCodes(i).some(c => pre(c) === p)) n.set(i.brand, (n.get(i.brand) || 0) + 1); });
+  const top = [...n].sort((a, b) => b[1] - a[1]);
+  return top.length && (top.length === 1 || top[0][1] > top[1][1]) ? top[0][0] : '';
+}
+// Suggested brand from the UPC first, then from the name, or null: { brand, item }
+function guessBrand(name, code, items) {
+  const byName = suggestBrand(name, usedBrands(items)), brand = brandFromUpc(code, items);
+  if (!brand || (byName && byName.brand.toLowerCase() === brand.toLowerCase())) return byName;
+  return { brand, item: name.slice(brandPrefixLen(brand, name)) };
+}
+
 // Review screen: nothing changes until Approve
 let brandGroups = [], brandBlank = [];
 function openBrandModal() {
-  const items = DB.items, used = usedBrands(items), groups = new Map();
+  const items = DB.items, groups = new Map();
   brandBlank = [];
   items.filter(i => !i.brand).sort((a, b) => a.name.localeCompare(b.name)).forEach(i => {
-    const s = suggestBrand(i.name, used);
+    const s = guessBrand(i.name, i.barcode, items);
     if (!s) { brandBlank.push({ id: i.id, name: i.name, brand: '' }); return; }
     if (!groups.has(s.brand)) groups.set(s.brand, { brand: s.brand, rows: [] });
     groups.get(s.brand).rows.push({ id: i.id, name: i.name, item: s.item, on: true });
@@ -3000,7 +3028,7 @@ async function extractPdfData(arrayBuffer) {
 
 // ── Detect wholesaler from full text ─────────────────────────────────────────
 function detectWholesaler(fullText) {
-  if (fullText.includes('crowwholesale') || fullText.includes('crow wholesale') || fullText.includes('grinnell')) return 'crow';
+  if (fullText.includes('crowwholesale') || fullText.includes('crowshootingsupply') || fullText.includes('crow wholesale') || fullText.includes('grinnell')) return 'crow';
   if (fullText.includes('primaryarms') || fullText.includes('primary arms')) return 'primaryarms';
   if (fullText.includes('palmettostate') || fullText.includes('palmetto state armory') || fullText.includes('psa')) return 'psa';
   if (fullText.includes('bigrocksports') || fullText.includes('big rock sports')) return 'bigrock';
@@ -3011,46 +3039,116 @@ function detectWholesaler(fullText) {
 
 // ── Group text items into Y-bands ─────────────────────────────────────────────
 function groupIntoBands(allItems, tolerance=4) {
-  const bands = {};
+  // Pages are kept apart: the same height on page 1 and page 2 is not the same line
+  const bands = new Map();
   allItems.forEach(item => {
-    const band = Math.round(item.y / tolerance) * tolerance;
-    if (!bands[band]) bands[band] = [];
-    bands[band].push(item);
+    const y = Math.round(item.y / tolerance) * tolerance, key = item.page + ':' + y;
+    if (!bands.has(key)) bands.set(key, { page: item.page, y, items: [] });
+    bands.get(key).items.push(item);
   });
-  return Object.keys(bands).sort((a,b) => a-b).map(k => ({
-    y: parseInt(k),
-    items: bands[k].sort((a,b) => a.x - b.x)
-  }));
+  const list = [...bands.values()].sort((a, b) => a.page - b.page || a.y - b.y);
+  list.forEach(b => b.items.sort((a, b) => a.x - b.x));
+  return list;
 }
 
-// ── CROW WHOLESALE parser (tuned to known invoice format) ─────────────────────
+// ── CROW WHOLESALE parser (invoice, order confirmation and shipping confirmation PDFs) ──
+// Every item starts with a 9 digit Crow number in the left column, with the UPC under it. The
+// description wraps under its heading, and its last line is a factory or supplier number.
 function parseCrow(allItems) {
-  const bands = groupIntoBands(allItems);
   const results = [];
-  let i = 0;
-  while (i < bands.length) {
-    const band = bands[i];
-    const texts = band.items.map(b => b.text);
-    const firstToken = texts[0] || '';
-    if (/^\d{9}$/.test(firstToken)) {
-      const blockBands = [band];
-      if (bands[i+1] && bands[i+1].y - band.y < 30) {
-        blockBands.push(bands[i+1]);
-        if (bands[i+2] && bands[i+2].y - bands[i+1].y < 20) blockBands.push(bands[i+2]);
-      }
-      const allTokens = blockBands.flatMap(b => b.items).sort((a,b) => a.x-b.x).map(t => t.text).filter(t => t.length > 0);
-      const upc = allTokens.find(t => /^\d{12}$/.test(t)) || '';
-      const itemNo = firstToken;
-      const prices = allTokens.filter(t => /^\d+\.\d{2}$/.test(t)).map(parseFloat);
-      const unitPrice = prices.length > 0 ? Math.min(...prices) : 0;
-      const shipped = (() => { for (let t of allTokens) { const n=parseInt(t); if (!isNaN(n)&&n>0&&n<100&&/^\d{1,2}$/.test(t)) return n; } return 0; })();
-      const descTokens = allTokens.filter(t => t!==itemNo&&t!==upc&&!/^\d+$/.test(t)&&!/^\d+\.\d{2}$/.test(t)&&t.length>3);
-      const description = descTokens.slice(0,3).join(' ').trim();
-      if (description && (upc || itemNo)) results.push({ name: description, barcode: upc, itemNo, qty: shipped, cost: unitPrice, notes: 'Crow #'+itemNo });
-      i += blockBands.length;
-    } else { i++; }
-  }
+  let cols = null; // a later page can come without its own heading row, so the last one stays in use
+  [...new Set(allItems.map(i => i.page))].sort((a, b) => a - b).forEach(page => {
+    const items = allItems.filter(i => i.page === page).sort((a, b) => a.y - b.y || a.x - b.x);
+    const head = items.find(i => /^description$/i.test(i.text));
+    if (head) {
+      cols = items.filter(i => Math.abs(i.y - head.y) <= 2).sort((a, b) => a.x - b.x)
+        .map((i, k) => ({ label: i.text.toLowerCase(), from: k ? i.x - (i === head ? 4 : 8) : -Infinity }));
+      cols.codeLine = items.some(i => i.y > head.y + 2 && i.y <= head.y + 14 && /^(factory|supplier) number$/i.test(i.text)) &&
+        (items.some(i => i.y > head.y && i.y <= head.y + 14 && /^factory number$/i.test(i.text)) ? 'factory' : 'supplier');
+    }
+    if (!cols) return;
+    const labelAt = x => cols.filter(c => c.from <= x).pop().label;
+    const starts = items.filter(i => /^\d{9}$/.test(i.text) && labelAt(i.x) === cols[0].label);
+    starts.forEach((start, k) => {
+      const endY = starts[k + 1] ? starts[k + 1].y - 2 : Infinity;
+      const block = items.filter(i => i.y >= start.y - 2 && i.y < endY);
+      const inCol = re => block.filter(i => re.test(labelAt(i.x)));
+      const onRow = re => inCol(re).filter(i => i.y <= start.y + 2).map(i => i.text);
+      const lines = []; // description lines; a bigger gap means the totals or the page footer
+      let lastY = start.y;
+      inCol(/^description$/).forEach(i => {
+        if (i.y - lastY > 14) return;
+        if (lines.length && i.y - lastY <= 2) lines[lines.length - 1] += ' ' + i.text; else lines.push(i.text);
+        lastY = i.y;
+      });
+      if (!lines.length) return;
+      const code = cols.codeLine && lines.length > 1 ? lines.pop() : '';
+      const mfr = onRow(/^fac/)[0] || (cols.codeLine === 'factory' ? code : '');
+      const upc = block.find(i => labelAt(i.x) === cols[0].label && i.y > start.y + 2 && i.y - start.y <= 14 && /^\d{12,13}$/.test(i.text));
+      const prices = onRow(/unit|price|discount/).filter(t => /^\$?[\d,]+\.\d{2}$/.test(t)).map(t => parseFloat(t.replace(/[$,]/g, '')));
+      const qty = onRow(/qty|quantity|shipped/).find(t => /^\d{1,4}$/.test(t));
+      const status = onRow(/^status$/).join(' ');
+      const ref = 'Crow #' + start.text;
+      results.push({
+        name: lines.join(' '), barcode: upc ? upc.text : '', itemNo: start.text, ref,
+        qty: qty ? parseInt(qty) : 0, cost: prices.length ? Math.min(...prices) : 0,
+        notes: ref + (mfr ? ' · Mfr ' + mfr : ''),
+        status: /^(in stock|shipped)?$/i.test(status) ? '' : status
+      });
+    });
+  });
   return results;
+}
+
+// ── Invoice wording → the way items are named in the app ─────────────────────
+const NAME_LOWER = new Set('AND FOR OF THE TO WITH'.split(' '));
+const NAME_WORDS = new Set('AIR ALL ARM BAG BAR BIT BOX CAN CAP CUP DIE DRY END EAR EYE FIT FIX GEL GUN HEX HOT JAR KEY KIT LOW MAG MAT MIL NEW NON NUT OFF OIL ONE PAD PIN PRO RED ROD SET SIX TAN TEN TIP TOP TWO WET'.split(' '));
+const NAME_CAPS = new Set('AICS BUIS MAGPOD MBUS NATO ORYX PMAG STANAG'.split(' '));
+function tidyInvoiceName(name) {
+  name = String(name || '').replace(/\s+/g, ' ').trim();
+  if (/[a-z]{2}/.test(name)) return name; // already in normal capitals
+  name = name
+    .replace(/\s*\(0?\.\d+"?\)/g, '')                                     // bullet diameter, (0.323")
+    .replace(/,?\s*\b(\d[\d,]*)\s*\/\s*(?:BOX|BX|PACK|PK)\b/g, (m, n) => ', ' + n.replace(/,/g, '') + 'ct')
+    .replace(/\b(\d+)[ -]?(?:ROUNDS?|RDS?)\b/g, '$1rd')
+    .replace(/(\d)\s?(MM|GR)\b/g, (m, d, u) => d + u.toLowerCase())
+    .replace(/(\d) ?OZ\b\.?/g, '$1 oz')
+    .replace(/(\dmm)\s+(?:CALIBER|CAL\b\.?)/g, '$1')
+    .replace(/(\d)\s?(?:CALIBER|CAL\b\.?)/g, '$1 cal')
+    .replace(/(\d-) (?=[A-Z]{3})/g, '$1')                                   // 3-DIE broken over two lines
+    .replace(/([^,\s]) ((?:ARMOR |MATTE |FLAT )?(?:BLACK|BLK)|FDE|FLAT DARK EARTH|DARK EARTH|ODG|OD GREEN|GRAY|GREY|GREEN|ORANGE|RED|BLUE|TAN|WHITE|PINK|CLEAR)$/, '$1, $2');
+  return name.split(' ').map((tok, k) => {
+    if (/\d/.test(tok) && !/^\d+-[A-Z]{3,}$/.test(tok)) return tok;
+    return tok.replace(/[A-Z][A-Z']*/g, (w, at) => {
+      if (w === 'W' && tok[at + 1] === '/') return 'w';
+      if (NAME_LOWER.has(w)) return k ? w.toLowerCase() : w[0] + w.slice(1).toLowerCase();
+      if (NAME_CAPS.has(w) || !/[AEIOUY]/.test(w) || (w.length < 4 && !NAME_WORDS.has(w))) return w;
+      return w[0] + w.slice(1).toLowerCase();
+    });
+  }).join(' ');
+}
+// Name and brand for one invoice line. rawName keeps the supplier's wording.
+function namePdfEntry(entry, items) {
+  entry.rawName = entry.name;
+  entry.ref = entry.ref || (entry.itemNo ? entry.notes : '');
+  const name = tidyInvoiceName(entry.name), g = guessBrand(name, entry.barcode, items);
+  entry.brand = g ? g.brand : '';
+  entry.name = g ? g.item : name;
+  return entry;
+}
+// The item an invoice line belongs to: same barcode, else the supplier's number in its notes, else the
+// same name. Two different barcodes are never the same item, however alike the names are.
+function findPdfItemIdx(items, entry) {
+  const byCode = items.findIndex(i => itemHasCode(i, entry.barcode));
+  if (byCode !== -1) return byCode;
+  const maybe = i => !(entry.barcode && i.barcode);
+  if (entry.ref) {
+    const re = new RegExp(entry.ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])', 'i');
+    const byRef = items.findIndex(i => maybe(i) && re.test(i.notes || ''));
+    if (byRef !== -1) return byRef;
+  }
+  const names = [entry.rawName, joinName(entry.brand, entry.name)].filter(Boolean).map(n => n.toLowerCase());
+  return items.findIndex(i => maybe(i) && (names.includes(i.name.toLowerCase()) || (i.nameWas && names.includes(i.nameWas.toLowerCase()))));
 }
 
 // ── PRIMARY ARMS parser (email order confirmation format) ─────────────────────
@@ -3323,7 +3421,8 @@ async function handlePdfUpload(event) {
     }
 
     if (results && results.length > 0) {
-      pdfParsed = results;
+      const items = DB.items;
+      pdfParsed = results.map(r => namePdfEntry(r, items));
       showPdfModal(false);
     } else {
       // Full manual fallback
@@ -3345,6 +3444,12 @@ function showPdfModal(manualMode=false) {
   const sourceLabels = { crow:'Crow Wholesale', primaryarms:'Primary Arms', psa:'Palmetto State Armory', bigrock:'Big Rock Sports', davidsons:"Davidson's", sportssouth:'Sports South', unknown:'Unknown Wholesaler' };
   const sourceLabel = sourceLabels[pdfDetectedSource] || pdfDetectedSource;
 
+  document.getElementById('pdfReview').style.display = manualMode ? 'none' : '';
+  document.getElementById('pdfPreviewWrap').style.display = manualMode ? '' : 'none';
+  document.getElementById('pdfImportBtn').textContent = 'Import Items';
+  document.getElementById('pdfImportBtn').disabled = false;
+  document.getElementById('pdfIntro').textContent = manualMode ? '. Match each column to the right field, then click Import.'
+    : '. Check the brand and name of new items, and untick anything you do not want. Nothing changes until you import.';
   if (manualMode) {
     // Show column mapper
     document.getElementById('pdfRowCount').textContent = pdfRawRows.length;
@@ -3383,18 +3488,36 @@ function showPdfModal(manualMode=false) {
     // Auto-parsed preview
     document.getElementById('pdfColumnMappers').style.display = 'none';
     document.getElementById('pdfSkipFirst').parentElement.style.display = 'none';
-    document.getElementById('pdfRowCount').textContent = pdfParsed.length + ' items · ' + sourceLabel;
-    const cols = ['Item Name','UPC / Barcode','Qty','Unit Cost','Notes'];
-    document.getElementById('pdfPreviewHead').innerHTML = cols.map(c=>`<th>${c}</th>`).join('');
-    document.getElementById('pdfPreviewBody').innerHTML = pdfParsed.slice(0,8).map(r=>
-      `<tr><td>${esc(r.name)}</td><td class="barcode-cell">${esc(r.barcode||'')}</td><td style="text-align:center">${r.qty||0}</td><td>${r.cost?'$'+r.cost.toFixed(2):'—'}</td><td style="color:var(--muted);font-size:11px">${esc(r.notes||'')}</td></tr>`
-    ).join('');
+    document.getElementById('pdfRowCount').textContent = pdfParsed.length + ' item' + (pdfParsed.length === 1 ? '' : 's') + ' · ' + sourceLabel;
+    renderPdfReview();
   }
   showModal('pdfModal');
 }
 
+// Every invoice line, before it is imported. New items can be renamed here; the rest show the item they add to.
+function renderPdfReview() {
+  const items = DB.items;
+  const brands = new Map([...KNOWN_BRANDS.map(k => k.brand), ...usedBrands(items)].map(b => [b.toLowerCase(), b]));
+  document.getElementById('pdfBrandOptions').innerHTML = [...brands.values()].sort((a, b) => a.localeCompare(b)).map(b => `<option value="${esc(b)}">`).join('');
+  document.getElementById('pdfReview').innerHTML = pdfParsed.map((r, k) => {
+    const it = items[findPdfItemIdx(items, r)];
+    if (r.on === undefined) r.on = !r.status && !(it && it.archived);
+    const facts = [r.barcode ? 'UPC ' + r.barcode : 'No UPC', 'Qty ' + (r.qty || 0), r.cost ? '$' + r.cost.toFixed(2) : 'No cost', r.status].filter(Boolean).map(esc).join(' · ');
+    return `<div class="pdf-row${r.on ? '' : ' off'}" id="pdfRow${k}"><input type="checkbox" aria-label="Import ${esc(r.name)}"${r.on ? ' checked' : ''}${it && it.archived ? ' disabled' : ''} onchange="pdfTick(${k},this.checked)"><div>
+      ${it ? `<b>${esc(it.name)}</b><small>${it.archived ? 'Archived, will not be added' : 'Already in inventory, adds to its stock'}</small>`
+        : `<div class="pdf-f"><input type="text" class="pdf-b" list="pdfBrandOptions" placeholder="Brand" aria-label="Brand" value="${esc(r.brand)}" oninput="pdfParsed[${k}].brand=this.value"><input type="text" placeholder="Item name" aria-label="Item name" value="${esc(r.name)}" oninput="pdfParsed[${k}].name=this.value"></div>`}
+      <small>${facts}</small><small>Invoice: ${esc(r.rawName)}</small></div></div>`;
+  }).join('');
+  updatePdfCount();
+}
+function pdfTick(k, on) { pdfParsed[k].on = on; document.getElementById('pdfRow' + k).classList.toggle('off', !on); updatePdfCount(); }
+function updatePdfCount() {
+  const n = pdfParsed.filter(r => r.on).length, btn = document.getElementById('pdfImportBtn');
+  btn.textContent = 'Import ' + n + ' item' + (n === 1 ? '' : 's');
+  btn.disabled = !n;
+}
+
 function importPdfRows() {
-  pushUndo('PDF import');
   // If manual mode, build pdfParsed from column mapping first
   if (!pdfParsed.length && pdfRawRows.length) {
     const maxCols = Math.max(...pdfRawRows.map(r=>r.length));
@@ -3411,14 +3534,16 @@ function importPdfRows() {
         else entry[field]=val;
       });
       return entry;
-    }).filter(e => e.name);
+    }).filter(e => e.name).map(e => namePdfEntry(e, DB.items));
   }
 
+  pushUndo('PDF import');
   const items = DB.items;
   let added=0, updated=0, skipped=0, archivedSkipped=0;
   pdfParsed.forEach(entry => {
-    if (!entry.name) { skipped++; return; }
-    const existingIdx = findItemIdx(items, entry.barcode, entry.name);
+    entry.name = String(entry.name || '').trim();
+    if (entry.on === false || !(entry.name || entry.rawName)) { skipped++; return; }
+    const existingIdx = findPdfItemIdx(items, entry);
     if (existingIdx !== -1 && items[existingIdx].archived) {
       archivedSkipped++;
       return;
@@ -3428,7 +3553,8 @@ function importPdfRows() {
       if (entry.cost) { recordPriceChange(items[existingIdx], entry.cost, items[existingIdx].price, 'Invoice'); items[existingIdx].cost = entry.cost; }
       updated++;
     } else {
-      items.push({ id:'item_'+Date.now()+'_'+Math.random().toString(36).slice(2), name:entry.name, barcode:entry.barcode||'', qty:entry.qty||0, cost:entry.cost||0, price:entry.price||0, lowStock:2, notes:entry.notes||'', category:entry.category||'' });
+      const brand = canonBrand(entry.brand, items), name = joinName(brand, entry.name || entry.rawName);
+      items.push({ id:'item_'+Date.now()+'_'+Math.random().toString(36).slice(2), name, brand, nameWas: name.toLowerCase() === entry.rawName.toLowerCase() ? '' : entry.rawName, barcode:entry.barcode||'', qty:entry.qty||0, cost:entry.cost||0, price:entry.price||0, lowStock:2, notes:entry.notes||'', category:entry.category||'' });
       added++;
     }
   });
