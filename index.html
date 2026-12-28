@@ -259,6 +259,18 @@
   .scan-result { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 18px; margin-top: 12px; }
   .scan-result .item-name { font-size: 18px; font-weight: 700; margin-bottom: 4px; color: var(--text); }
   .scan-result .item-meta { font-family: var(--font-mono); font-size: 11px; color: var(--muted); margin-bottom: 16px; line-height: 1.6; }
+  .scan-result .sr-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+  .scan-result .sr-top .item-name { min-width: 0; overflow-wrap: anywhere; }
+  .sr-price-wrap { text-align: right; flex-shrink: 0; }
+  .sr-price { font-family: var(--font-mono); font-weight: 700; font-size: 24px; line-height: 28px; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sr-price.none { font-size: 14px; color: var(--muted); }
+  .sr-price-lbl { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .sr-archived { font-size: 13px; color: var(--red); margin: -8px 0 14px; }
+  .scan-result .adj-row { flex-wrap: wrap; }
+  .scan-result .adj-row .adj-btn { flex-shrink: 0; }
+  .scan-result .adj-row .btn { flex: 1 1 auto; justify-content: center; }
+  .manual-input-row input { min-width: 0; }
+  .sr-edit { width: 100%; min-height: 44px; justify-content: center; margin-bottom: 16px; }
   .txn-type-row { display: flex; gap: 8px; margin-bottom: 14px; }
   .txn-btn {
     flex: 1; padding: 10px; border-radius: 6px; border: 1px solid var(--border);
@@ -771,6 +783,7 @@
   <div class="scan-wrapper">
     <div class="scan-card">
       <h3>📷 SCAN BARCODE</h3>
+      <label class="noreorder-row"><input type="checkbox" id="scanOpenChk" onchange="setScanOpen(this.checked)"><span>Open item details when scanned <span class="nr-sub">Goes straight to the edit screen. Scanning picks back up when you save or close it.</span></span></label>
       <div id="qr-reader"></div>
       <div class="divider"><span>OR ENTER MANUALLY</span></div>
       <div class="manual-input-row">
@@ -781,10 +794,15 @@
     </div>
 
     <div class="scan-card" id="scanResultCard" style="display:none">
-      <h3>ADJUST STOCK</h3>
+      <h3>SCANNED ITEM</h3>
       <div class="scan-result">
-        <div class="item-name" id="srName"></div>
+        <div class="sr-top">
+          <div class="item-name" id="srName"></div>
+          <div class="sr-price-wrap"><div class="sr-price" id="srPrice"></div><div class="sr-price-lbl">sell price</div></div>
+        </div>
         <div class="item-meta" id="srMeta"></div>
+        <div class="sr-archived" id="srArchived" style="display:none">Archived: hidden from the inventory list.</div>
+        <button class="btn sr-edit" onclick="editScanned()">✎ Edit item details</button>
         <div class="txn-type-row">
           <button class="txn-btn active-in" id="txnIn" onclick="setTxnType('in')">▲ Stock In</button>
           <button class="txn-btn" id="txnOut" onclick="setTxnType('out')">▼ Stock Out</button>
@@ -1540,7 +1558,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.22.0';
+const APP_VERSION = '3.23.0';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -1801,7 +1819,14 @@ function initScanner() {
   html5QrScanner.render(onScanSuccess, onScanError);
 }
 
+// The camera reports the same barcode many times a second. Act on it once, then ignore it until
+// it has been out of view for 2 seconds, so it can't reset the card or reopen a closed item.
+let scanHold = null; // { code, seen }
 function onScanSuccess(code) {
+  if (!html5QrScanner || anyOverlayOpen()) return; // late frame after the camera was stopped
+  const now = Date.now();
+  if (scanHold && scanHold.code === code && now - scanHold.seen < 2000) { scanHold.seen = Math.max(scanHold.seen, now); return; }
+  scanHold = { code, seen: now };
   document.getElementById('manualBarcode').value = code;
   lookupBarcode(code);
 }
@@ -1812,6 +1837,32 @@ function stopScanner() {
     try { html5QrScanner.clear(); } catch {}
     html5QrScanner = null;
   }
+}
+// Runs after any pop-up closes: back on the Scan page, refresh the card and restart the camera
+let scanResumeTimer = null;
+function resumeScanSoon() {
+  clearTimeout(scanResumeTimer);
+  scanResumeTimer = setTimeout(() => {
+    if (!document.getElementById('scanView').classList.contains('active') || anyOverlayOpen() || linkCtx) return;
+    renderScanCard();
+    if (html5QrScanner) return;
+    if (scanHold) scanHold.seen = Date.now() + 4000; // the camera needs a moment to start
+    initScanner();
+  }, 300);
+}
+
+// "Open item details when scanned", remembered on this device
+let scanOpen = false;
+try { scanOpen = localStorage.getItem('lf_scanOpen') === '1'; } catch (e) {}
+document.getElementById('scanOpenChk').checked = scanOpen;
+function setScanOpen(on) {
+  scanOpen = on; scanHold = null;
+  try { localStorage.setItem('lf_scanOpen', on ? '1' : '0'); } catch (e) {}
+}
+function editScanned() {
+  if (!DB.items.some(i => i.id === scanItemId)) { renderScanCard(); return; }
+  stopScanner();
+  openEditModal(scanItemId);
 }
 
 // UPC-A and EAN-13 read the same product with or without a leading 0
@@ -1973,7 +2024,7 @@ function applyBrands() {
 // ─── LINK AN UNKNOWN BARCODE TO AN EXISTING ITEM ──────────────────────────────
 let linkCtx = null; // { code, from } while the picker is open
 const LINK_AFTER = {
-  scan: (id, code) => { scanNewCode = null; closeModal(); renderTable(); lookupBarcode(code); },
+  scan: (id, code) => { scanNewCode = null; closeModal(); renderTable(); lookupBarcode(code, true); },
   cart: id => addToCart(id),
   sale: id => { const it = DB.items.find(i => i.id === id); if (it) selectSaleItem(it.id, it.name); },
   rcv: id => rcvAdd(id),
@@ -2029,13 +2080,26 @@ function linkCodeTo(id) {
 }
 
 let scanNewCode = null;
-function lookupBarcode(code) {
+let scanCode = ''; // barcode that found the item on the card
+function renderScanCard() {
+  const item = DB.items.find(i => i.id === scanItemId);
+  document.getElementById('scanResultCard').style.display = item ? 'block' : 'none';
+  if (!item) return;
+  const priced = Number(item.price) > 0, price = document.getElementById('srPrice');
+  document.getElementById('srName').textContent = item.name;
+  price.textContent = priced ? money2(item.price) : 'Not set';
+  price.className = 'sr-price' + (priced ? '' : ' none');
+  document.getElementById('srMeta').textContent = (item.category ? item.category + ' · ' : '') + 'Barcode: ' + scanCode + ' · Current qty: ' + item.qty;
+  document.getElementById('srArchived').style.display = item.archived ? '' : 'none';
+}
+// cardOnly: the item was just added or linked, so show its card without opening details
+function lookupBarcode(code, cardOnly) {
   code = (code||'').trim(); if (!code) return;
+  if (document.getElementById('itemModal').classList.contains('open')) return; // don't overwrite an open form
   document.getElementById('notFoundMsg').style.display = 'none';
   const item = DB.items.find(i => itemHasCode(i, code));
   if (!item) {
-    document.getElementById('scanResultCard').style.display = 'none';
-    if (document.getElementById('itemModal').classList.contains('open')) return; // scanner fires repeatedly
+    scanItemId = null; renderScanCard();
     stopScanner();
     scanNewCode = code;
     openAddModal();
@@ -2046,13 +2110,12 @@ function lookupBarcode(code) {
     toast('New barcode ' + code + ' · add the item', 'success');
     return;
   }
-  scanItemId = item.id; adjCount = 1; adjType = 'in';
-  document.getElementById('srName').textContent = item.name;
-  document.getElementById('srMeta').textContent = (item.category||'') + (item.category?' · ':'') + 'Barcode: ' + code + ' · Current qty: ' + item.qty;
+  scanItemId = item.id; scanCode = code; adjCount = 1; adjType = 'in';
   document.getElementById('adjQty').textContent = 1;
   document.getElementById('txnIn').className = 'txn-btn active-in';
   document.getElementById('txnOut').className = 'txn-btn';
-  document.getElementById('scanResultCard').style.display = 'block';
+  renderScanCard();
+  if (scanOpen && !cardOnly) { editScanned(); return; }
   toast('Found: ' + item.name, 'success');
   document.getElementById('scanResultCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -2069,7 +2132,7 @@ function confirmAdj() {
   if (adjType==='in') items[idx].qty += adjCount;
   else items[idx].qty = Math.max(0, items[idx].qty - adjCount);
   addLog(items[idx], adjType, adjCount); DB.items = items;
-  document.getElementById('srMeta').textContent = (items[idx].category||'') + (items[idx].category?' · ':'') + 'Barcode: ' + itemCodes(items[idx]).join(', ') + ' · Current qty: ' + items[idx].qty;
+  renderScanCard();
   toast((adjType==='in'?'+':'-') + adjCount + ' — ' + items[idx].name, 'success');
   adjCount = 1; document.getElementById('adjQty').textContent = 1;
 }
@@ -2538,11 +2601,11 @@ function saveItem() {
   DB.items=items; closeModal(); renderTable();
   toast(editId?'Item updated':'Item added','success');
   if (!editId && scanNewCode && document.getElementById('scanView') && document.getElementById('scanView').classList.contains('active')) {
-    const c = data.barcode || scanNewCode; scanNewCode = null; setTimeout(() => lookupBarcode(c), 50);
+    const c = data.barcode || scanNewCode; scanNewCode = null; setTimeout(() => lookupBarcode(c, true), 50);
   } else if (!editId) scanNewCode = null;
 }
 function deleteItem(id) { if(!confirm('Delete this item?')) return; pushUndo('Item delete'); DB.items=DB.items.filter(i=>i.id!==id); renderTable(); toast('Item deleted'); }
-function closeModal() { hideModal('itemModal'); try { if (document.getElementById('scanView').classList.contains('active') && !html5QrScanner) setTimeout(initScanner, 300); } catch (e) {} }
+function closeModal() { hideModal('itemModal'); }
 
 // ─── ADJ MODAL ────────────────────────────────────────────────────────────────
 function openAdjModal(id) {
@@ -5540,6 +5603,7 @@ function showModal(id) {
 function hideModal(id) {
   const el = document.getElementById(id);
   if (el) { el.style.display = 'none'; el.classList.remove('open'); }
+  resumeScanSoon();
 }
 
 function switchModal(hideId, showId) {
