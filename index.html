@@ -2194,6 +2194,8 @@ let showArchived = false;
 const byText = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare;
 const SORTS = {
   name:     { label: 'Name',        text: true, dir: 1,  get: i => i.name || null },
+  // To the second, so items from one invoice stay together and list by name
+  added:    { label: 'Latest added', dir: -1, up: 'Oldest first', down: 'Newest first', get: i => { const t = addedAt(i); return t && Math.floor(t / 1000); } },
   price:    { label: 'Sell price',  dir: -1, get: i => Number(i.price) > 0 ? Number(i.price) : null },
   qty:      { label: 'Quantity',    dir: -1, get: i => Number(i.qty) || 0 },
   cost:     { label: 'Cost',        dir: -1, get: i => Number(i.cost) > 0 ? Number(i.cost) : null },
@@ -2227,7 +2229,8 @@ function renderSortBar() {
   const { col, dir } = curSort(), sel = document.getElementById('sortSel'), btn = document.getElementById('sortDirBtn');
   if (!sel.options.length) sel.innerHTML = Object.entries(SORTS).map(([k, o]) => `<option value="${k}">${o.label}</option>`).join('');
   sel.value = col;
-  btn.textContent = SORTS[col].text ? (dir === 1 ? '↑ A to Z' : '↓ Z to A') : (dir === 1 ? '↑ Low to high' : '↓ High to low');
+  const { text, up = text ? 'A to Z' : 'Low to high', down = text ? 'Z to A' : 'High to low' } = SORTS[col];
+  btn.textContent = dir === 1 ? '↑ ' + up : '↓ ' + down;
   btn.title = 'Reverse the order';
 }
 
@@ -2502,11 +2505,17 @@ function printAllStockTags() {
   openTagModal(preset, 'Whole inventory: one tag per unit in stock' + (noPrice ? ' · ' + noPrice + ' items skipped, no price' : ''));
 }
 
+function addedLabel(item) {
+  const t = addedAt(item);
+  if (!t) return 'No date added';
+  const d = new Date(t), sameYear = d.getFullYear() === new Date().getFullYear();
+  return 'Added ' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
+}
 function itemRowHTML(item) {
   const low = lowLevel(item), alerts = alertsOn(item);
   const qc = item.qty === 0 ? 'out' : (alerts && item.qty <= low) ? 'low' : 'ok';
   const qlabel = item.qty === 0 ? 'out' : (alerts && item.qty <= low) ? 'low stock' : 'in stock';
-  const sub = [item.category, item.barcode ? 'UPC ' + item.barcode : null, item.notes ? item.notes.slice(0,28) : null].filter(Boolean).join(' · ');
+  const sub = [curSort().col === 'added' ? addedLabel(item) : null, item.category, item.barcode ? 'UPC ' + item.barcode : null, item.notes ? item.notes.slice(0,28) : null].filter(Boolean).join(' · ');
   const selectable = selectMode && !item.archived, picked = selectable && selectedIds.has(item.id);
   const priced = Number(item.price) > 0;
   return `<div class="inv-row clickable${selectable?' selectable':''}${picked?' sel':''}" ${item.archived?'style="opacity:0.6"':''} onclick="${selectable?`toggleSelect('${item.id}')`:`if(!event.target.closest('.inv-row-actions'))openEditModal('${item.id}')`}">
@@ -5521,7 +5530,9 @@ function daysAgo(d) {
   return Number.isFinite(t) ? Math.max(0, Math.floor((Date.now() - t) / 864e5)) : null;
 }
 // Items made in the app carry the time they were added in their id
-function addedDaysAgo(i) { const m = String(i.id).match(/^item_(1\d{12})(?!\d)/); return m ? daysAgo(Number(m[1])) : null; }
+// When the item was first added, from the time in its id; null if the id has none
+function addedAt(i) { const m = String(i.id).match(/^item_(1\d{12})(?!\d)/); return m ? Number(m[1]) : null; }
+function addedDaysAgo(i) { const t = addedAt(i); return t ? daysAgo(t) : null; }
 // Per item: units sold in the last 90 days, monthly rate, and days since the last sale
 function salesStats() {
   const by = {}, sales = SDB.sales;
