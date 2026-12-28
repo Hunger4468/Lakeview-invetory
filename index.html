@@ -142,6 +142,16 @@
     border-radius: 6px; flex: 1; min-width: 180px; outline: none; transition: border-color 0.15s;
   }
   .search-box::placeholder { color: var(--muted); }
+  .sort-bar { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+  .sort-bar label { font-family: var(--font-mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .sort-bar select, .sort-bar button {
+    min-height: 40px; padding: 8px 12px; border-radius: 8px; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    font-family: var(--font-body); font-size: 13px;
+  }
+  .sort-bar select { flex: 1; min-width: 0; max-width: 220px; }
+  .sort-bar button { color: var(--accent); white-space: nowrap; }
+  .sort-bar select:focus-visible, .sort-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .search-box:focus { border-color: var(--accent); background: var(--surface2); }
 
   .btn {
@@ -740,6 +750,11 @@
   </div>
   <div class="cat-chips" id="catChips"></div>
   <div id="invFilterBar" class="inv-filter-bar" style="display:none"><span></span><button id="noUpcSwitch" style="display:none"></button><button onclick="clearInvFilter()">✕ Show all</button></div>
+  <div class="sort-bar">
+    <label for="sortSel">Sort by</label>
+    <select id="sortSel" onchange="setSortCol(this.value)"></select>
+    <button type="button" id="sortDirBtn" onclick="flipSort()"></button>
+  </div>
   <input type="file" id="pdfFileInput" accept=".pdf" style="display:none" onchange="handlePdfUpload(event)">
   <input type="file" id="csvFileInput" accept=".csv" style="display:none" onchange="handleCsvUpload(event)">
   <input type="file" id="xlsxFileInput" accept=".xlsx,.xls" style="display:none" onchange="handleExcelUpload(event)">
@@ -1525,7 +1540,7 @@
 
 <script>
 // ─── GLOBAL ERROR HANDLER ─────────────────────────────────────────────────────
-const APP_VERSION = '3.21.0';
+const APP_VERSION = '3.22.0';
 console.log('Lakeview Inventory v' + APP_VERSION);
 
 window.onerror = function(msg, src, line, col, err) {
@@ -1584,7 +1599,7 @@ const DB = {
   set lastSync(v) { localStorage.setItem('lf_last_sync', v); }
 };
 
-let adjItemId=null, scanItemId=null, adjType='in', adjCount=1, sortCol='name', sortDir=1;
+let adjItemId=null, scanItemId=null, adjType='in', adjCount=1;
 let html5QrScanner = null;
 
 // ─── VIEWS ────────────────────────────────────────────────────────────────────
@@ -2083,7 +2098,47 @@ function renderStats() {
 // ─── TABLE ────────────────────────────────────────────────────────────────────
 let showArchived = false;
 
-function sortBy(col) { if(sortCol===col) sortDir*=-1; else{sortCol=col;sortDir=1;} renderTable(); }
+// Sort choices for the inventory list. get() returns null when the item has nothing saved for
+// that field; those items stay at the bottom in either direction. dir is the starting direction.
+const byText = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare;
+const SORTS = {
+  name:     { label: 'Name',        text: true, dir: 1,  get: i => i.name || null },
+  price:    { label: 'Sell price',  dir: -1, get: i => Number(i.price) > 0 ? Number(i.price) : null },
+  qty:      { label: 'Quantity',    dir: -1, get: i => Number(i.qty) || 0 },
+  cost:     { label: 'Cost',        dir: -1, get: i => Number(i.cost) > 0 ? Number(i.cost) : null },
+  value:    { label: 'Stock value', dir: -1, get: i => Number(i.cost) > 0 ? (Number(i.qty) || 0) * Number(i.cost) : null },
+  category: { label: 'Category',    text: true, dir: 1,  get: i => isUncat(i) ? null : i.category }
+};
+let listSort = { col: 'name', dir: 1 };  // remembered on this device
+let valueSort = { col: 'value', dir: -1 }; // the "In stock, by value" list opens in its own order
+try {
+  const [col, dir] = (localStorage.getItem('lf_invSort') || '').split(':');
+  if (Object.keys(SORTS).includes(col)) listSort = { col, dir: dir === '-1' ? -1 : 1 };
+} catch (e) {}
+function curSort() { return invFilter === 'value' ? valueSort : listSort; }
+function applySort(col, dir) {
+  if (invFilter === 'value') valueSort = { col, dir };
+  else { listSort = { col, dir }; try { localStorage.setItem('lf_invSort', col + ':' + dir); } catch (e) {} }
+  renderTable();
+}
+function setSortCol(col) { applySort(col, SORTS[col].dir); }
+function flipSort() { const s = curSort(); applySort(s.col, -s.dir); }
+function sortItems(items) {
+  const { col, dir } = curSort(), { get, text } = SORTS[col];
+  return items.sort((a, b) => {
+    const av = get(a), bv = get(b);
+    if (av === null || bv === null) { if (av !== bv) return av === null ? 1 : -1; }
+    else { const d = text ? byText(av, bv) : av - bv; if (d) return d * dir; }
+    return byText(a.name || '', b.name || '');
+  });
+}
+function renderSortBar() {
+  const { col, dir } = curSort(), sel = document.getElementById('sortSel'), btn = document.getElementById('sortDirBtn');
+  if (!sel.options.length) sel.innerHTML = Object.entries(SORTS).map(([k, o]) => `<option value="${k}">${o.label}</option>`).join('');
+  sel.value = col;
+  btn.textContent = SORTS[col].text ? (dir === 1 ? '↑ A to Z' : '↓ Z to A') : (dir === 1 ? '↑ Low to high' : '↓ High to low');
+  btn.title = 'Reverse the order';
+}
 
 function toggleArchivedView() {
   showArchived = !showArchived;
@@ -2133,13 +2188,8 @@ function renderTable() {
   const fb = document.getElementById('invFilterBar');
   if (fb) { fb.style.display = invFilter ? 'flex' : 'none'; fb.querySelector('span').textContent = (INV_FILTERS[invFilter] || '') + ' · ' + items.length + ' item' + (items.length === 1 ? '' : 's'); }
   renderNoUpcSwitch();
-  if (invFilter === 'value') { items.sort((a,b) => b.qty*(b.cost||0) - a.qty*(a.cost||0)); }
-  else items.sort((a,b) => {
-    let av=a[sortCol]??'', bv=b[sortCol]??'';
-    if(typeof av==='string') av=av.toLowerCase();
-    if(typeof bv==='string') bv=bv.toLowerCase();
-    return av<bv?-sortDir:av>bv?sortDir:0;
-  });
+  sortItems(items);
+  renderSortBar();
   lastShownItems = items;
   // Selecting is only offered on the Uncategorized list, to set a category for several items
   const canSelect = activeChipCat === UNCAT && !showArchived;
@@ -2157,7 +2207,8 @@ function renderTable() {
   if (groupByCategory) {
     const groups = {};
     items.forEach(i => { const cat = i.category || 'Uncategorized'; (groups[cat] = groups[cat] || []).push(i); });
-    const sortedCats = Object.keys(groups).sort((a,b) => a.localeCompare(b));
+    const catDir = curSort().col === 'category' ? curSort().dir : 1;
+    const sortedCats = Object.keys(groups).sort((a,b) => catDir * a.localeCompare(b));
     body.innerHTML = sortedCats.map(cat => {
       const rows = groups[cat];
       const totalQty = rows.reduce((s,i) => s + i.qty, 0);
@@ -2251,6 +2302,7 @@ let invFilter = '';
 const INV_FILTERS = { low: 'Low stock', out: 'Out of stock', value: 'In stock, by value', noupc: 'No UPC', neverupc: 'Never has a UPC', nocost: 'No cost saved', noprice: 'No sell price' };
 function goInventory(f) {
   invFilter = f || '';
+  valueSort = { col: 'value', dir: -1 };
   showArchived = false; activeChipCat = 'all';
   document.getElementById('archivedBadge').style.display = 'none';
   const sb = document.getElementById('searchBox'); if (sb) sb.value = '';
